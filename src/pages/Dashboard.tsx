@@ -4,35 +4,20 @@ import ExpenseCard from "../components/ExpenseCard";
 import Navbar from "../components/Navbar";
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
+import { fetchGroups, type Group } from "../services/group.service";
 
 
 function Dashboard() {
+   const [groups, setGroups] = useState<Group[]>([])
+  const [loading, setLoading] = useState(true);
+const [error, setError] = useState("");
+
+
+  
   // Sample balance data
   const toPay = 100;
   const toReceive = 350;
   const netBalance = toReceive - toPay;
-
-  // Sample groups
-  const groups = [
-    {
-      id: 1,
-      name: "Family Expenses",
-      members: 4,
-      balance: 150,
-    },
-    {
-      id: 2,
-      name: "Sydney Housemates",
-      members: 3,
-      balance: -50,
-    },
-    {
-      id: 3,
-      name: "Gold Coast Trip",
-      members: 5,
-      balance: 150,
-    },
-  ];
 
   // Sample expenses
   const expenses = [
@@ -61,9 +46,38 @@ function Dashboard() {
       date: "24 Oct 2026",
     },
   ];
+// Because fetchGroups() is asynchronous, we create an async function inside the effect. The effect callback itself should not be declared async.
+  //useffect syntax is it contain callback function containing the code to execute , with or without dependies
+  useEffect(() => {
+    //it run code after reacts renders your components such as fetching data from an API
+
+    const loadGroups = async() => {
+      
+      try {
+        const token = sessionStorage.getItem("token")
+         if (!token) {
+        setError("Please log in first.");
+        return;
+         }
+        
+        const data = await fetchGroups(token); //React waits for the API request to finish before using its result
+        setGroups(data);//This updates your React state with the groups returned from PostgreSQL, causing the Dashboard to render the new data
 
 
- 
+        
+      } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to load groups."
+      );
+    } finally {
+      setLoading(false);
+    }
+    }
+    void loadGroups(); //Defining a function doesn't execute it. This line actually calls the function. void indicates that we're intentionally not awaiting its returned Promise at that location.
+  
+}, [])
+
+
   return (
     <div className="min-h-screen bg-gray-100">
       {/* Navbarpp */}
@@ -188,3 +202,245 @@ function Dashboard() {
 }
 
 export default Dashboard;
+
+
+/**
+ * useState	useEffect
+Stores data in a component	Synchronises with external systems
+Updating state triggers a render	Runs after rendering according to dependencies
+Example: storing groups	Example: fetching groups from an API
+ */
+
+/**
+ * 
+ * Yes! sessionStorage is already built into the browser. You don't need to install or import anything to use it.
+
+And importantly, your backend does not save the JWT in sessionStorage. Your React frontend does.
+
+Let's understand this using your FamilySplit project.
+1. What is sessionStorage?
+sessionStorage is a built-in browser API that stores data as key-value pairs.
+
+Think of it as a small storage box inside your browser tab.
+
+For example:
+sessionStorage.setItem("name", "Susmita");
+
+
+The browser stores:
+Key	Value
+name	Susmita
+
+You can retrieve it later:
+sessionStorage.getItem("name");
+
+Result:
+Susmita
+
+
+2. What are setItem() and getItem()?
+Both are predefined methods of the browser's Web Storage API.
+Method	Purpose	Example
+setItem()	Save a value	sessionStorage.setItem("name", "Susmita")
+getItem()	Retrieve a value	sessionStorage.getItem("name")
+removeItem()	Delete one value	sessionStorage.removeItem("name")
+clear()	Delete all values	sessionStorage.clear()
+ */
+
+
+
+/**
+ * 
+ * . How does it work in your FamilySplit Login?
+Let's follow the exact flow.
+1. User logs in from React
+
+2. Express verifies email and password
+
+3. Backend generates JWT and sends it to React
+
+4. React saves JWT using setItem()
+
+5. Dashboard retrieves JWT using getItem()
+ */
+
+
+
+/**
+ * 
+ * In your Login.tsx
+const result = await loginUser({
+  email,
+  password,
+});
+
+// Save the token in the browser.
+sessionStorage.setItem("token", result.token);
+
+
+Here:
+- "token" is the key you chose.
+- result.token is the JWT returned by Express.
+- setItem() stores the token in the browser.
+In your Dashboard.tsx
+const token = sessionStorage.getItem("token");
+
+
+Here:
+- getItem("token") searches for the key "token".
+- If found, it returns the stored JWT as a string.
+- If not found, it returns null.
+Now you can use the token:
+if (token) {
+  const groups = await fetchGroups(token);
+  setGroups(groups);
+}
+ */
+
+// most important one
+
+
+/**
+ * 
+ * . When should you use each method?
+setItem() — when you want to save something
+// After successful login
+sessionStorage.setItem("token", result.token);
+
+
+getItem() — when you need something already saved
+// When Dashboard needs the token
+const token = sessionStorage.getItem("token");
+
+
+removeItem() — when you want to delete something
+// When the user logs out
+sessionStorage.removeItem("token");
+
+
+5. Where can you see sessionStorage in Chrome?
+1. Open your FamilySplit application.
+2. Right-click and select Inspect.
+3. Open the Application tab.
+4. Expand Session Storage.
+5. Select http://localhost:5173.
+You should see a key named token after logging in.
+
+You can also check whether it exists in the Console without displaying the actual JWT:
+sessionStorage.getItem("token") !== null
+
+
+Expected result: true.
+6. Does sessionStorage save data permanently?
+No. It normally survives page refreshes but is cleared when the tab's session ends. Some browsers may restore it when reopening a previous session.
+
+Also, sessionStorage is accessible to JavaScript, so sensitive tokens can be exposed if malicious scripts run in your application. It's convenient for learning JWT authentication, but HttpOnly cookies are generally a better choice for production authentication.
+Remember these three lines
+// LOGIN: Save token
+sessionStorage.setItem("token", result.token);
+
+// DASHBOARD: Retrieve token
+const token = sessionStorage.getItem("token");
+
+// LOGOUT: Remove token
+sessionStorage.removeItem("token");
+
+
+One important distinction: The backend generates and verifies the JWT. React decides where to store it and sends it back to the backend when calling protected APIs.
+ */
+
+
+/**
+ * 
+ * We save the JWT token so the user doesn't have to enter their email and password every time they access a protected feature in FamilySplit.
+1. What happens when you log in?
+const result = await loginUser({
+  email,
+  password,
+});
+
+sessionStorage.setItem("token", result.token);
+
+
+Your backend checks the email and password, generates a JWT, and sends it to React.
+
+React saves that JWT in the browser.
+2. Why do we need it later?
+Imagine you log in and open your FamilySplit Dashboard.
+
+Your Dashboard needs to retrieve your groups from PostgreSQL.
+
+The backend needs to know which user is requesting those groups.
+
+Here's the process:
+Login
+
+Backend verifies your password and returns JWT
+
+React saves JWT
+
+sessionStorage.setItem("token", result.token)
+
+Dashboard requests groups
+
+Sends saved JWT to backend
+
+Backend verifies JWT
+
+Identifies user and returns their groups
+
+
+3. What if we don't save the token?
+Suppose you log in successfully but don't save the JWT.
+
+When you navigate to Dashboard, the Login component may unmount and its local data will be lost.
+
+Then this code:
+const token = sessionStorage.getItem("token");
+
+
+Returns:
+null
+
+
+And your backend rejects the protected request:
+{
+  "message": "Access denied. Token required"
+}
+
+
+4. How does the Dashboard use it?
+const token = sessionStorage.getItem("token");
+
+if (token) {
+  const groups = await fetchGroups(token);
+  setGroups(groups);
+}
+
+
+Your fetchGroups() function sends:
+headers: {
+  Authorization: `Bearer ${token}`,
+}
+
+
+Your Express authentication middleware verifies the JWT and identifies the logged-in user.
+
+Important: Saving the token doesn't make it permanently valid. Your current JWT expires after one hour. Also, sessionStorage is just one storage option; production applications often use secure HttpOnly cookies instead.
+Simple way to remember
+- Password: Used to prove who you are when logging in.
+- JWT: Used to authenticate your later API requests.
+- sessionStorage: Temporarily keeps the JWT available to your React application.
+So in FamilySplit, we save the JWT because Login and Dashboard are separate pages, but both need to work with the same authenticated user session.
+ */
+
+/*
+
+loadGroups();       // Calls the function and returns a Promise
+void loadGroups();  // Calls the function and discards the returned Promise
+void does not stop the function, cancel the API request, or make it run faster.
+React expects the useEffect callback to return either nothing or a cleanup function, not a Promise.
+This keeps the effect callback synchronous while allowing the inner function to perform asynchronous work.
+
+We often write void loadGroups() to make it clear that we're intentionally not awaiting the Promise. Some TypeScript ESLint configurations also prefer this style
+  */ 
