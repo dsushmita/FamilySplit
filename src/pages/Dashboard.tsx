@@ -1,15 +1,17 @@
 
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import BalanceCard from "../components/BalanceCard";
 import GroupCard from "../components/GroupCard";
 import ExpenseCard from "../components/ExpenseCard";
 import Navbar from "../components/Navbar";
 
+
 import { fetchGroups, type Group } from "../services/group.service";
 
 function Dashboard() {
+    const navigate = useNavigate();
   // Store groups, loading status and errors.
   const [groups, setGroups] = useState<Group[]>([]);
   const [loading, setLoading] = useState(true);
@@ -182,6 +184,7 @@ function Dashboard() {
                     name={group.name}
                     members={group._count?.members ?? 0}
                     balance={0}
+                   onAddMember={() => navigate(`/groups/${group.id}/add-member`)}
                   />
                 ))}
               </div>
@@ -227,3 +230,12 @@ function Dashboard() {
 }
 
 export default Dashboard;
+
+
+/**
+ * useNavigate — Navigate when an action happens
+Use it when a user clicks a button, submits a form, or completes an action.
+
+Navigate — Redirect during rendering
+Use it when you want React to redirect based on a condition
+ */
