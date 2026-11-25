@@ -1,0 +1,536 @@
+
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import Navbar from "../components/Navbar";
+
+import {
+  fetchGroups,
+  fetchGroupMembers,
+  createExpense,
+  type Group,
+  type GroupMember,
+} from "../services/group.service";
+
+function AddExpense() {
+  const navigate = useNavigate();
+
+  // STEP 1: Form states
+  const [groupId, setGroupId] = useState("");
+  const [description, setDescription] = useState("");
+  const [amount, setAmount] = useState("");
+  const [paidById, setPaidById] = useState("");
+
+  // STEP 2: Group states
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [groupsLoading, setGroupsLoading] = useState(true);
+  const [groupsError, setGroupsError] = useState("");
+
+  // STEP 3: Group member states
+  const [members, setMembers] = useState<GroupMember[]>([]);
+  const [membersLoading, setMembersLoading] = useState(false);
+  const [membersError, setMembersError] = useState("");
+
+  // STEP 4: Form submission states
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  // Fetch groups when the page opens
+  useEffect(() => {
+    let active = true;
+
+    const loadGroups = async () => {
+      try {
+        const token = sessionStorage.getItem("token");
+
+        if (!token) {
+          throw new Error("Please log in first.");
+        }
+
+        const data = await fetchGroups(token);
+
+        if (active) {
+          setGroups(data);
+        }
+      } catch (err) {
+        if (active) {
+          setGroupsError(
+            err instanceof Error
+              ? err.message
+              : "Failed to load groups."
+          );
+        }
+      } finally {
+        if (active) {
+          setGroupsLoading(false);
+        }
+      }
+    };
+
+    void loadGroups();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+        
+  // Fetch members whenever the selected group changes
+  useEffect(() => {
+    if (!groupId) return;
+
+    let active = true;
+
+    const loadMembers = async () => {
+      try {
+        const token = sessionStorage.getItem("token");
+
+        if (!token) {
+          throw new Error("Please log in first.");
+        }
+
+        const data = await fetchGroupMembers(groupId, token);
+
+        if (active) {
+          setMembers(data);
+        }
+      } catch (err) {
+        if (active) {
+          setMembersError(
+            err instanceof Error
+              ? err.message
+              : "Failed to load members."
+          );
+        }
+      } finally {
+        if (active) {
+          setMembersLoading(false);
+        }
+      }
+    };
+
+    void loadMembers();
+
+    return () => {
+      active = false;
+    };
+  }, [groupId]);
+
+  // Handle group selection
+  const handleGroupChange = (newGroupId: string) => {
+    if (newGroupId === groupId) return;
+
+    setGroupId(newGroupId);
+    setPaidById("");
+    setMembers([]);
+    setMembersError("");
+    setMembersLoading(Boolean(newGroupId));
+    setError("");
+  };
+
+  // STEP 5: Validate the amount
+  const numericAmount = Number(amount);
+
+  const isValidAmount =
+    /^\d+(\.\d{1,2})?$/.test(amount.trim()) &&
+    Number.isFinite(numericAmount) &&
+    numericAmount > 0 &&
+    numericAmount <= 9999999999.99;
+
+  // Convert dollars to cents
+  const totalCents = isValidAmount
+    ? Math.round(numericAmount * 100)
+    : 0;
+
+  const memberCount = members.length;
+
+  // Calculate equal shares
+  const baseShare =
+    memberCount > 0
+      ? Math.floor(totalCents / memberCount)
+      : 0;
+
+  const remainder =
+    memberCount > 0
+      ? totalCents % memberCount
+      : 0;
+
+  // Find the selected payer
+  const payer = members.find(
+    (member) => member.userId === paidById
+  );
+
+  // Sort members using the same order as the backend
+  const sortedMembers = [...members].sort((a, b) =>
+    a?.userId?.localeCompare(b?.userId)
+  );
+
+  // Generate dynamic split preview
+  const splits = sortedMembers.map((member, index) => {
+    const shareCents =
+      baseShare + (index < remainder ? 1 : 0);
+
+    const isPayer = member.userId === paidById;
+
+    const balanceCents = isPayer
+      ? totalCents - shareCents
+      : -shareCents;
+
+    return {
+      id: member.userId,
+      name: member.user.name,
+      share: shareCents / 100,
+      balance: balanceCents / 100,
+    };
+  });
+
+  // STEP 6: Submit the expense
+  const handleSubmit = async (
+    event: FormEvent<HTMLFormElement>
+  ) => {
+    event.preventDefault();
+    setError("");
+
+    if (submitting) return;
+
+    const token = sessionStorage.getItem("token");
+
+    if (!token) {
+      return setError("Please log in first.");
+    }
+
+    if (!groupId) {
+      return setError("Please choose a group.");
+    }
+
+    if (!description.trim()) {
+      return setError("Description is required.");
+    }
+
+    if (!isValidAmount) {
+      return setError(
+        "Enter a valid positive amount with up to 2 decimal places."
+      );
+    }
+
+    if (membersLoading || membersError || !payer) {
+      return setError("Please choose a valid payer.");
+    }
+
+    try {
+      setSubmitting(true);
+
+      await createExpense(
+        groupId,
+        {
+          description: description.trim(),
+          amount: numericAmount,
+          paidById,
+        },
+        token
+      );
+
+      navigate("/dashboard");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to create expense."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-100">
+      <Navbar />
+
+      <main className="mx-auto max-w-5xl px-6 py-8">
+        {/* Page header */}
+        <h2 className="text-3xl font-bold text-gray-900">
+          Add Expense
+        </h2>
+
+        <p className="mt-2 text-gray-600">
+          Record a shared cost. It will be split equally
+          between all group members.
+        </p>
+
+        <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-5">
+
+          {/* Left: Expense form */}
+          <form
+            onSubmit={handleSubmit}
+            className="rounded-xl bg-white p-6 shadow-sm lg:col-span-3"
+          >
+            <fieldset disabled={submitting}>
+
+              {/* Group */}
+              <label
+                htmlFor="group"
+                className="mb-2 block text-sm font-medium"
+              >
+                Group
+              </label>
+
+              <select
+                id="group"
+                value={groupId}
+                onChange={(event) =>
+                  handleGroupChange(event.target.value)
+                }
+                disabled={groupsLoading || groups.length === 0}
+                className="w-full rounded-lg border border-gray-300 bg-white p-3 disabled:bg-gray-50"
+              >
+                <option value="">
+                  {groupsLoading
+                    ? "Loading groups..."
+                    : groups.length === 0
+                      ? "No groups yet"
+                      : "Select a group"}
+                </option>
+
+                {groups.map((group) => (
+                  <option key={group.id} value={group.id}>
+                    {group.name}
+                  </option>
+                ))}
+              </select>
+
+              {groupsError && (
+                <p className="mt-1 text-sm text-red-600">
+                  {groupsError}
+                </p>
+              )}
+
+              {!groupsLoading &&
+                !groupsError &&
+                groups.length === 0 && (
+                  <p className="mt-1 text-sm text-gray-500">
+                    <Link
+                      to="/groups/create"
+                      className="text-purple-600 hover:underline"
+                    >
+                      Create a group
+                    </Link>{" "}
+                    first.
+                  </p>
+                )}
+
+              {/* Description */}
+              <label
+                htmlFor="description"
+                className="mb-2 mt-4 block text-sm font-medium"
+              >
+                Description
+              </label>
+
+              <input
+                id="description"
+                type="text"
+                value={description}
+                onChange={(event) =>
+                  setDescription(event.target.value)
+                }
+                placeholder="e.g. Groceries"
+                className="w-full rounded-lg border border-gray-300 p-3"
+              />
+
+              {/* Amount */}
+              <label
+                htmlFor="amount"
+                className="mb-2 mt-4 block text-sm font-medium"
+              >
+                Amount (AUD)
+              </label>
+
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">
+                  $
+                </span>
+
+                <input
+                  id="amount"
+                  type="text"
+                  inputMode="decimal"
+                  value={amount}
+                  onChange={(event) =>
+                    setAmount(event.target.value)
+                  }
+                  placeholder="0.00"
+                  className="w-full rounded-lg border border-gray-300 p-3 pl-7"
+                />
+              </div>
+
+              {/* Paid by */}
+              <label
+                htmlFor="payer"
+                className="mb-2 mt-4 block text-sm font-medium"
+              >
+                Paid by
+              </label>
+
+              <select
+                id="payer"
+                value={paidById}
+                onChange={(event) =>
+                  setPaidById(event.target.value)
+                }
+                disabled={
+                  !groupId ||
+                  membersLoading ||
+                  members.length === 0
+                }
+                className="w-full rounded-lg border border-gray-300 bg-white p-3 disabled:bg-gray-50"
+              >
+                <option value="">
+                  {!groupId
+                    ? "Select a group first"
+                    : membersLoading
+                      ? "Loading members..."
+                      : members.length === 0
+                        ? "No members available"
+                        : "Select who paid"}
+                </option>
+
+                {members.map((member) => (
+                  <option
+                    key={member.userId}
+                    value={member.userId}
+                  >
+                    {member.user.name}
+                  </option>
+                ))}
+              </select>
+
+              {membersError && (
+                <p className="mt-1 text-sm text-red-600">
+                  {membersError}
+                </p>
+              )}
+
+              {/* Split method */}
+              <p className="mb-2 mt-4 text-sm font-medium">
+                Split method
+              </p>
+
+              <div className="rounded-lg border border-purple-200 bg-purple-50 p-3 text-sm text-purple-700">
+                Split equally between all members
+              </div>
+
+              {/* Error message */}
+              {error && (
+                <p
+                  role="alert"
+                  className="mt-4 rounded-lg bg-red-100 p-3 text-sm text-red-700"
+                >
+                  {error}
+                </p>
+              )}
+
+              {/* Submit button */}
+              <button
+                type="submit"
+                disabled={
+                  submitting ||
+                  groupsLoading ||
+                  membersLoading ||
+                  !groupId ||
+                  members.length === 0
+                }
+                className="mt-6 w-full rounded-lg bg-purple-600 p-3 font-semibold text-white hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {submitting ? "Saving..." : "Add Expense"}
+              </button>
+
+            </fieldset>
+
+            <Link
+              to="/dashboard"
+              className="mt-4 inline-block text-sm text-gray-600 hover:underline"
+            >
+              Back to Dashboard
+            </Link>
+          </form>
+
+          {/* Right: Dynamic split preview */}
+          <section className="h-fit rounded-xl bg-white p-6 shadow-sm lg:col-span-2">
+            <h3 className="text-xl font-bold text-gray-900">
+              Split Preview
+            </h3>
+
+            {!groupId ? (
+              <p className="mt-4 text-sm text-gray-500">
+                Select a group to see the split preview.
+              </p>
+            ) : membersLoading ? (
+              <p className="mt-4 text-sm text-gray-500">
+                Loading members...
+              </p>
+            ) : membersError ? (
+              <p className="mt-4 text-sm text-red-600">
+                {membersError}
+              </p>
+            ) : !isValidAmount || !payer ? (
+              <p className="mt-4 text-sm text-gray-500">
+                Enter a valid amount and select who paid.
+              </p>
+            ) : (
+              <>
+                <p className="mt-2 text-sm text-gray-500">
+                  ${numericAmount.toFixed(2)} split equally
+                  between {memberCount} members.
+                </p>
+
+                <p className="mt-1 text-sm text-gray-500">
+                  Paid by {payer.user.name}
+                </p>
+
+                <ul className="mt-4 divide-y divide-gray-100">
+                  {splits.map((person) => (
+                    <li
+                      key={person.id}
+                      className="flex items-center justify-between py-3"
+                    >
+                      <div>
+                        <p className="font-medium text-gray-800">
+                          {person.name}
+                        </p>
+
+                        <p
+                          className={`text-xs ${
+                            person.balance > 0
+                              ? "text-green-600"
+                              : person.balance < 0
+                                ? "text-red-500"
+                                : "text-gray-500"
+                          }`}
+                        >
+                          {person.balance > 0
+                            ? `Gets back $${person.balance.toFixed(2)}`
+                            : person.balance < 0
+                              ? `Owes $${Math.abs(person.balance).toFixed(2)}`
+                              : "No outstanding balance"}
+                        </p>
+                      </div>
+
+                      <p className="font-semibold text-gray-900">
+                        ${person.share.toFixed(2)}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="mt-4 flex justify-between border-t pt-4 font-semibold text-gray-900">
+                  <span>Total</span>
+                  <span>${numericAmount.toFixed(2)}</span>
+                </div>
+              </>
+            )}
+          </section>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+export default AddExpense;

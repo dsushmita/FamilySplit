@@ -1,7 +1,7 @@
 
 import { API_BASE_URL } from "./api";
 
-// Group data returned by the backend
+// Group data
 export interface Group {
   id: string;
   name: string;
@@ -12,7 +12,7 @@ export interface Group {
   };
 }
 
-// Member data returned after adding a user to a group
+// Group member data
 export interface GroupMember {
   id: string;
   userId: string;
@@ -25,8 +25,17 @@ export interface GroupMember {
   };
 }
 
-// Get all groups belonging to the logged-in user
-export const fetchGroups = async (token: string): Promise<Group[]> => {
+// Create expense request data
+export interface CreateExpenseData {
+  description: string;
+  amount: number;
+  paidById: string;
+}
+
+// Get all groups
+export const fetchGroups = async (
+  token: string
+): Promise<Group[]> => {
   const response = await fetch(`${API_BASE_URL}/groups`, {
     headers: {
       Authorization: `Bearer ${token}`,
@@ -42,7 +51,7 @@ export const fetchGroups = async (token: string): Promise<Group[]> => {
   return data.groups;
 };
 
-// Create a group for the logged-in user
+// Create a group
 export const createGroup = async (
   name: string,
   token: string
@@ -65,14 +74,12 @@ export const createGroup = async (
   return data.group;
 };
 
-// Add an existing registered user to a specific group
+// Add a member to a group
 export const addGroupMember = async (
-  groupId: string, //Identifies which group to add the member to
+  groupId: string,
   email: string,
   token: string
 ): Promise<GroupMember> => {
-  debugger;
-    console.log( "eeeee")
   const response = await fetch(
     `${API_BASE_URL}/groups/${groupId}/members`,
     {
@@ -87,7 +94,6 @@ export const addGroupMember = async (
     }
   );
 
-
   const data = await response.json();
 
   if (!response.ok) {
@@ -95,4 +101,58 @@ export const addGroupMember = async (
   }
 
   return data.member;
+};
+
+// Get members of a selected group
+export const fetchGroupMembers = async (
+  groupId: string,
+  token: string
+): Promise<GroupMember[]> => {
+  const response = await fetch(
+    `${API_BASE_URL}/groups/${groupId}/members`,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.message || "Failed to fetch group members"
+    );
+  }
+
+  return data.members;
+};
+
+// Create an expense
+export const createExpense = async (
+  groupId: string,
+  expense: CreateExpenseData,
+  token: string
+) => {
+  const response = await fetch(
+    `${API_BASE_URL}/groups/${groupId}/expenses`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(expense),
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.message || "Failed to create expense"
+    );
+  }
+
+  return data.expense;
 };
