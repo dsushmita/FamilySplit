@@ -155,12 +155,12 @@ function AddExpense() {
 
   // Find the selected payer
   const payer = members.find(
-    (member) => member.userId === paidById
+    (member) => member.user.id === paidById
   );
 
   // Sort members using the same order as the backend
   const sortedMembers = [...members].sort((a, b) =>
-    a?.userId?.localeCompare(b?.userId)
+    a.user.id < b.user.id ? -1 : 1
   );
 
   // Generate dynamic split preview
@@ -168,14 +168,14 @@ function AddExpense() {
     const shareCents =
       baseShare + (index < remainder ? 1 : 0);
 
-    const isPayer = member.userId === paidById;
+    const isPayer = member.user.id === paidById;
 
     const balanceCents = isPayer
       ? totalCents - shareCents
       : -shareCents;
 
     return {
-      id: member.userId,
+      id: member.user.id,
       name: member.user.name,
       share: shareCents / 100,
       balance: balanceCents / 100,
@@ -394,8 +394,8 @@ function AddExpense() {
 
                 {members.map((member) => (
                   <option
-                    key={member.userId}
-                    value={member.userId}
+                    key={member.user.id}
+                    value={member.user.id}
                   >
                     {member.user.name}
                   </option>
