@@ -156,3 +156,32 @@ export const createExpense = async (
 
   return data.expense;
 };
+
+// One expense returned by GET /api/expenses/recent
+export interface RecentExpense {
+  id: string;
+  description: string;
+  amount: string; // the backend sends money as text, e.g. "212.00"
+  createdAt: string;
+  group: { id: string; name: string };
+  paidBy: { id: string; name: string; email: string };
+}
+
+// Get the latest expenses from all my groups (Dashboard)
+export const fetchRecentExpenses = async (
+  token: string
+): Promise<RecentExpense[]> => {
+  const response = await fetch(`${API_BASE_URL}/expenses/recent`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to fetch recent expenses");
+  }
+
+  return data.expenses;
+};

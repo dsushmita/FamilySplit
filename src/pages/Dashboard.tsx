@@ -8,7 +8,12 @@ import ExpenseCard from "../components/ExpenseCard";
 import Navbar from "../components/Navbar";
 
 
-import { fetchGroups, type Group } from "../services/group.service";
+import {
+  fetchGroups,
+  fetchRecentExpenses,
+  type Group,
+  type RecentExpense,
+} from "../services/group.service";
 
 function Dashboard() {
     const navigate = useNavigate();
@@ -22,33 +27,38 @@ function Dashboard() {
   const toReceive = 350;
   const netBalance = toReceive - toPay;
 
-  // Temporary expense data.
-  const expenses = [
-    {
-      id: 1,
-      title: "Groceries",
-      group: "Family Expenses",
-      paidBy: "You",
-      amount: 120,
-      date: "28 Oct 2026",
-    },
-    {
-      id: 2,
-      title: "Electricity Bill",
-      group: "Sydney Housemates",
-      paidBy: "Bharat",
-      amount: 180,
-      date: "26 Oct 2026",
-    },
-    {
-      id: 3,
-      title: "Restaurant",
-      group: "Gold Coast Trip",
-      paidBy: "You",
-      amount: 95,
-      date: "24 Oct 2026",
-    },
-  ];
+  // Real recent expenses from the backend
+  const [expenses, setExpenses] = useState<RecentExpense[]>([]);
+  const [expensesLoading, setExpensesLoading] = useState(true);
+  const [expensesError, setExpensesError] = useState("");
+
+  // Load recent expenses when Dashboard opens
+  useEffect(() => {
+    let active = true;
+
+    const loadExpenses = async () => {
+      try {
+        const token = sessionStorage.getItem("token");
+        if (!token) return; // the groups section already shows "Please log in first."
+
+        const data = await fetchRecentExpenses(token); // GET /api/expenses/recent
+
+        if (active) setExpenses(data);
+      } catch (err) {
+        if (active) {
+          setExpensesError(err instanceof Error ? err.message : "Failed to load expenses.");
+        }
+      } finally {
+        if (active) setExpensesLoading(false);
+      }
+    };
+
+    void loadExpenses();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Fetch the logged-in user's groups when Dashboard opens.
   useEffect(() => {
@@ -191,7 +201,7 @@ function Dashboard() {
             )}
           </section>
 
-          {/* Recent Expenses - sample data */}
+          {/* Recent Expenses */}
           <section className="rounded-xl bg-white p-6 shadow-sm">
             <div className="mb-6 flex items-center justify-between">
               <h3 className="text-xl font-bold text-gray-900">
@@ -206,18 +216,34 @@ function Dashboard() {
               </Link>
             </div>
 
-            <div className="space-y-4">
-              {expenses.map((expense) => (
-                <ExpenseCard
-                  key={expense.id}
-                  title={expense.title}
-                  group={expense.group}
-                  paidBy={expense.paidBy}
-                  amount={expense.amount}
-                  date={expense.date}
-                />
-              ))}
-            </div>
+            {expensesLoading ? (
+              <p className="text-gray-500">Loading expenses...</p>
+            ) : expensesError ? (
+              <p role="alert" className="text-red-600">
+                {expensesError}
+              </p>
+            ) : expenses.length === 0 ? (
+              <p className="text-gray-500">
+                No expenses yet. Add your first expense!
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {expenses.map((expense) => (
+                  <ExpenseCard
+                    key={expense.id}
+                    title={expense.description}
+                    group={expense.group.name}
+                    paidBy={expense.paidBy.name}
+                    amount={Number(expense.amount)} // "212.00" -> 212
+                    date={new Date(expense.createdAt).toLocaleDateString("en-AU", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })} // -> "27 Nov 2026"
+                  />
+                ))}
+              </div>
+            )}
           </section>
         </div>
 
