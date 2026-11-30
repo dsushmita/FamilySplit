@@ -238,7 +238,8 @@ function Dashboard() {
                     name={group.name}
                     members={group._count?.members ?? 0}
                     balance={getGroupBalance(group.id)}
-                   onAddMember={() => navigate(`/groups/${group.id}/add-member`)}
+                    onAddMember={() => navigate(`/groups/${group.id}/add-member`)}
+                    onView={() => navigate(`/groups/${group.id}`)}
                   />
                 ))}
               </div>

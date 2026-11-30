@@ -211,3 +211,65 @@ export const fetchBalances = async (token: string): Promise<Balances> => {
 
   return data;
 };
+
+// One expense returned by GET /api/groups/:groupId/expenses
+export interface GroupExpense {
+  id: string;
+  description: string;
+  amount: string; // e.g. "212.00"
+  createdAt: string;
+  paidBy: { id: string; name: string; email: string };
+  splits: {
+    id: string;
+    amount: string;
+    user: { id: string; name: string; email: string };
+  }[];
+}
+
+// One member's balance returned by GET /api/groups/:groupId/balances
+export interface MemberBalance {
+  user: { id: string; name: string; email: string };
+  totalPaid: string;  // what they paid
+  totalShare: string; // their share of all expenses
+  balance: string;    // paid - share (positive = gets back, negative = owes)
+}
+
+// Get all expenses of one group (Group details page)
+export const fetchGroupExpenses = async (
+  groupId: string,
+  token: string
+): Promise<GroupExpense[]> => {
+  const response = await fetch(`${API_BASE_URL}/groups/${groupId}/expenses`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to fetch group expenses");
+  }
+
+  return data.expenses;
+};
+
+// Get every member's balance in one group (Group details page)
+export const fetchGroupBalances = async (
+  groupId: string,
+  token: string
+): Promise<MemberBalance[]> => {
+  const response = await fetch(`${API_BASE_URL}/groups/${groupId}/balances`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to fetch group balances");
+  }
+
+  return data.balances;
+};

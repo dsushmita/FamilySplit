@@ -1,6 +1,6 @@
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Navbar from "../components/Navbar";
 
 import {
@@ -14,8 +14,12 @@ import {
 function AddExpense() {
   const navigate = useNavigate();
 
+  // A link like /expenses/create?groupId=abc picks that group automatically
+  const [searchParams] = useSearchParams();
+  const initialGroupId = searchParams.get("groupId") ?? "";
+
   // STEP 1: Form states
-  const [groupId, setGroupId] = useState("");
+  const [groupId, setGroupId] = useState(initialGroupId);
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [paidById, setPaidById] = useState("");
@@ -27,7 +31,8 @@ function AddExpense() {
 
   // STEP 3: Group member states
   const [members, setMembers] = useState<GroupMember[]>([]);
-  const [membersLoading, setMembersLoading] = useState(false);
+  // true at the start if a group was already picked from the URL
+  const [membersLoading, setMembersLoading] = useState(Boolean(initialGroupId));
   const [membersError, setMembersError] = useState("");
 
   // STEP 4: Form submission states

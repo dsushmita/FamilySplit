@@ -2,14 +2,22 @@ type GroupCardProps = {
   name: string;
   members: number;
   balance: number;
-  onAddMember: () => void; // NEW
+  onAddMember: () => void;
+  onView: () => void; // open the Group details page
 };
 
-function GroupCard({ name, members, balance, onAddMember }: GroupCardProps) {
+function GroupCard({ name, members, balance, onAddMember, onView }: GroupCardProps) {
   return (
     <div className="flex items-center justify-between rounded-lg border border-gray-100 p-4">
       <div>
-        <h4 className="font-semibold text-gray-800">{name}</h4>
+        {/* Click the group name to open its details page */}
+        <button
+          type="button"
+          onClick={onView}
+          className="font-semibold text-gray-800 hover:text-purple-600 hover:underline"
+        >
+          {name}
+        </button>
 
         <p className="mt-1 text-sm text-gray-500">{members} members</p>
         <button
