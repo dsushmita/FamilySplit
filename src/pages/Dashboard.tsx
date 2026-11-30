@@ -9,8 +9,10 @@ import Navbar from "../components/Navbar";
 
 
 import {
+  fetchBalances,
   fetchGroups,
   fetchRecentExpenses,
+  type Balances,
   type Group,
   type RecentExpense,
 } from "../services/group.service";
@@ -22,10 +24,47 @@ function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Temporary balance data until the Expense API is ready.
-  const toPay = 100;
-  const toReceive = 350;
-  const netBalance = toReceive - toPay;
+  // Real balances from the backend (null until loaded)
+  const [balances, setBalances] = useState<Balances | null>(null);
+  const [balancesError, setBalancesError] = useState("");
+
+  // Load balances when Dashboard opens
+  useEffect(() => {
+    let active = true;
+
+    const loadBalances = async () => {
+      try {
+        const token = sessionStorage.getItem("token");
+        if (!token) return; // the groups section already shows "Please log in first."
+
+        const data = await fetchBalances(token); // GET /api/expenses/balances
+
+        if (active) setBalances(data);
+      } catch (err) {
+        if (active) {
+          setBalancesError(err instanceof Error ? err.message : "Failed to load balances.");
+        }
+      }
+    };
+
+    void loadBalances();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // The backend sends money as text ("106.00"), so turn it into numbers for the cards.
+  // While loading (balances is null) everything shows 0.
+  const toPay = Number(balances?.toPay ?? 0);
+  const toReceive = Number(balances?.toReceive ?? 0);
+  const netBalance = Number(balances?.netBalance ?? 0);
+
+  // Find my balance in one group (0 if not loaded yet)
+  const getGroupBalance = (groupId: string) => {
+    const found = balances?.groups.find((group) => group.groupId === groupId);
+    return Number(found?.balance ?? 0);
+  };
 
   // Real recent expenses from the backend
   const [expenses, setExpenses] = useState<RecentExpense[]>([]);
@@ -135,7 +174,12 @@ function Dashboard() {
           </div>
         </div>
 
-        {/* Balance cards - sample data */}
+        {/* Balance cards */}
+        {balancesError && (
+          <p role="alert" className="mt-6 text-sm text-red-600">
+            {balancesError}
+          </p>
+        )}
         <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">
           <BalanceCard
             title="Net Balance"
@@ -193,7 +237,7 @@ function Dashboard() {
                     key={group.id}
                     name={group.name}
                     members={group._count?.members ?? 0}
-                    balance={0}
+                    balance={getGroupBalance(group.id)}
                    onAddMember={() => navigate(`/groups/${group.id}/add-member`)}
                   />
                 ))}

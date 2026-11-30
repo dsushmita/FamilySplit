@@ -185,3 +185,29 @@ export const fetchRecentExpenses = async (
 
   return data.expenses;
 };
+
+// My balances returned by GET /api/expenses/balances
+// Money comes as text, e.g. "106.00"
+export interface Balances {
+  groups: { groupId: string; balance: string }[];
+  toPay: string;
+  toReceive: string;
+  netBalance: string;
+}
+
+// Get my balance in every group plus overall totals (Dashboard cards)
+export const fetchBalances = async (token: string): Promise<Balances> => {
+  const response = await fetch(`${API_BASE_URL}/expenses/balances`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to fetch balances");
+  }
+
+  return data;
+};
