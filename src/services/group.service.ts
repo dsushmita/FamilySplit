@@ -293,3 +293,23 @@ export const deleteExpense = async (
     throw new Error(data.message || "Failed to delete expense");
   }
 };
+
+// Get ALL expenses from all my groups, newest first ("View All" expenses page)
+// GET /api/expenses — same shape as recent expenses
+export const fetchAllExpenses = async (
+  token: string
+): Promise<RecentExpense[]> => {
+  const response = await fetch(`${API_BASE_URL}/expenses`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to fetch expenses");
+  }
+
+  return data.expenses;
+};
