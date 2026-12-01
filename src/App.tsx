@@ -8,6 +8,7 @@ import CreateGroup from "./pages/CreateGroup";
 import AddMember from "./pages/AddMember";
 import AddExpense from "./pages/AddExpense";
 import GroupDetails from "./pages/GroupDetails";
+import Groups from "./pages/Groups";
 
 function App() {
   return (
@@ -17,6 +18,7 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/groups" element={<Groups />} />
         <Route path="/groups/create" element={<CreateGroup />} />
         <Route path="/groups/:groupId" element={<GroupDetails />} />
         <Route path="/groups/:groupId/add-member" element={<AddMember />} />
