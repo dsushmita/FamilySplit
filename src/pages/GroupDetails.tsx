@@ -4,12 +4,14 @@ import { Link, useParams } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import ExpenseCard from "../components/ExpenseCard";
 import {
+  deleteExpense,
   fetchGroupBalances,
   fetchGroupExpenses,
   fetchGroups,
   type GroupExpense,
   type MemberBalance,
 } from "../services/group.service";
+import { fetchCurrentUserId } from "../services/auth.service";
 
 function GroupDetails() {
   // Read the group ID from the URL: /groups/:groupId
@@ -21,7 +23,13 @@ function GroupDetails() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Load everything for this group when the page opens
+  // For deleting expenses
+  const [currentUserId, setCurrentUserId] = useState(""); // to know which expenses I paid
+  const [deletingId, setDeletingId] = useState("");       // expense being deleted right now
+  const [deleteError, setDeleteError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);          // +1 = load the data again
+
+  // Load everything for this group when the page opens (and again when reloadKey changes)
   useEffect(() => {
     let active = true;
 
@@ -37,11 +45,12 @@ function GroupDetails() {
           throw new Error("Group ID is missing.");
         }
 
-        // Run the 3 requests at the same time
-        const [groups, balancesData, expensesData] = await Promise.all([
+        // Run the 4 requests at the same time
+        const [groups, balancesData, expensesData, userId] = await Promise.all([
           fetchGroups(token),                  // to find this group's name
           fetchGroupBalances(groupId, token),  // GET /api/groups/:groupId/balances
           fetchGroupExpenses(groupId, token),  // GET /api/groups/:groupId/expenses
+          fetchCurrentUserId(token),           // GET /api/profile
         ]);
 
         if (active) {
@@ -49,6 +58,7 @@ function GroupDetails() {
           setGroupName(group?.name ?? "Group");
           setBalances(balancesData);
           setExpenses(expensesData);
+          setCurrentUserId(userId);
         }
       } catch (err) {
         if (active) {
@@ -66,7 +76,34 @@ function GroupDetails() {
     return () => {
       active = false;
     };
-  }, [groupId]);
+  }, [groupId, reloadKey]);
+
+  // Delete one expense, then load the balances and expenses again
+  const handleDelete = async (expenseId: string, description: string) => {
+    // Ask before deleting — this cannot be undone
+    if (!window.confirm(`Delete "${description}"? This cannot be undone.`)) {
+      return;
+    }
+
+    const token = sessionStorage.getItem("token");
+    if (!token) {
+      setDeleteError("Please log in first.");
+      return;
+    }
+
+    try {
+      setDeleteError("");
+      setDeletingId(expenseId);
+
+      await deleteExpense(expenseId, token); // DELETE /api/expenses/:expenseId
+
+      setReloadKey((key) => key + 1); // refresh balances and expenses
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Failed to delete expense.");
+    } finally {
+      setDeletingId("");
+    }
+  };
 
   // Total of all expenses in this group, e.g. "212.00" + "50.00" -> 262
   const totalSpent = expenses.reduce(
@@ -164,6 +201,12 @@ function GroupDetails() {
               <section className="rounded-xl bg-white p-6 shadow-sm">
                 <h3 className="mb-4 text-xl font-bold text-gray-900">Expenses</h3>
 
+                {deleteError && (
+                  <p role="alert" className="mb-4 rounded-lg bg-red-100 p-3 text-sm text-red-700">
+                    {deleteError}
+                  </p>
+                )}
+
                 {expenses.length === 0 ? (
                   <p className="text-gray-500">No expenses in this group yet.</p>
                 ) : (
@@ -180,6 +223,13 @@ function GroupDetails() {
                           month: "short",
                           year: "numeric",
                         })}
+                        // Only the person who paid can delete, so only show the button to them
+                        onDelete={
+                          expense.paidBy.id === currentUserId
+                            ? () => handleDelete(expense.id, expense.description)
+                            : undefined
+                        }
+                        deleting={deletingId === expense.id}
                       />
                     ))}
                   </div>

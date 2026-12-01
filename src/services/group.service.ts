@@ -273,3 +273,23 @@ export const fetchGroupBalances = async (
 
   return data.balances;
 };
+
+// Delete an expense (only the person who paid it)
+// DELETE /api/expenses/:expenseId
+export const deleteExpense = async (
+  expenseId: string,
+  token: string
+): Promise<void> => {
+  const response = await fetch(`${API_BASE_URL}/expenses/${expenseId}`, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to delete expense");
+  }
+};
