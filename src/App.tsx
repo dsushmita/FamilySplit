@@ -10,6 +10,7 @@ import AddExpense from "./pages/AddExpense";
 import GroupDetails from "./pages/GroupDetails";
 import Groups from "./pages/Groups";
 import Expenses from "./pages/Expenses";
+import ProtectedRoute from "./components/ProtectedRoute";
 
 function App() {
   return (
@@ -18,13 +19,17 @@ function App() {
         <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
-        <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/groups" element={<Groups />} />
-        <Route path="/groups/create" element={<CreateGroup />} />
-        <Route path="/groups/:groupId" element={<GroupDetails />} />
-        <Route path="/groups/:groupId/add-member" element={<AddMember />} />
-        <Route path="/expenses" element={<Expenses />} />
-        <Route path="/expenses/create" element={<AddExpense />} />
+
+        {/* Private pages: only open if logged in, otherwise go to /login */}
+        <Route element={<ProtectedRoute />}>
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/groups" element={<Groups />} />
+          <Route path="/groups/create" element={<CreateGroup />} />
+          <Route path="/groups/:groupId" element={<GroupDetails />} />
+          <Route path="/groups/:groupId/add-member" element={<AddMember />} />
+          <Route path="/expenses" element={<Expenses />} />
+          <Route path="/expenses/create" element={<AddExpense />} />
+        </Route>
       </Routes>
     </BrowserRouter>
   );
