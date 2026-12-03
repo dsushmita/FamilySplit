@@ -9,8 +9,10 @@ import {
   fetchGroupBalances,
   fetchGroupExpenses,
   fetchGroups,
+  fetchGroupSettlements,
   type GroupExpense,
   type MemberBalance,
+  type Settlement,
 } from "../services/group.service";
 import { fetchCurrentUserId } from "../services/auth.service";
 
@@ -21,6 +23,7 @@ function GroupDetails() {
   const [groupName, setGroupName] = useState("");
   const [balances, setBalances] = useState<MemberBalance[]>([]);
   const [expenses, setExpenses] = useState<GroupExpense[]>([]);
+  const [settlements, setSettlements] = useState<Settlement[]>([]); // payment history
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -46,12 +49,13 @@ function GroupDetails() {
           throw new Error("Group ID is missing.");
         }
 
-        // Run the 4 requests at the same time
-        const [groups, balancesData, expensesData, userId] = await Promise.all([
+        // Run the 5 requests at the same time
+        const [groups, balancesData, expensesData, userId, settlementsData] = await Promise.all([
           fetchGroups(token),                  // to find this group's name
           fetchGroupBalances(groupId, token),  // GET /api/groups/:groupId/balances
           fetchGroupExpenses(groupId, token),  // GET /api/groups/:groupId/expenses
           fetchCurrentUserId(token),           // GET /api/profile
+          fetchGroupSettlements(groupId, token), // GET /api/groups/:groupId/settlements
         ]);
 
         if (active) {
@@ -60,6 +64,7 @@ function GroupDetails() {
           setBalances(balancesData);
           setExpenses(expensesData);
           setCurrentUserId(userId);
+          setSettlements(settlementsData);
         }
       } catch (err) {
         if (active) {
@@ -209,6 +214,41 @@ function GroupDetails() {
                   onSettled={() => setReloadKey((key) => key + 1)}
                 />
               )}
+
+              {/* Payment history: who paid whom */}
+              <section className="h-fit rounded-xl bg-white p-6 shadow-sm">
+                <h3 className="mb-4 text-xl font-bold text-gray-900">Payments</h3>
+
+                {settlements.length === 0 ? (
+                  <p className="text-gray-500">No payments yet.</p>
+                ) : (
+                  <ul className="divide-y divide-gray-100">
+                    {settlements.map((payment) => (
+                      <li key={payment.id} className="flex items-center justify-between py-3">
+                        <div>
+                          <p className="font-medium text-gray-800">
+                            {/* Show "You" instead of my own name */}
+                            {payment.fromUser.id === currentUserId ? "You" : payment.fromUser.name}
+                            {" paid "}
+                            {payment.toUser.id === currentUserId ? "you" : payment.toUser.name}
+                          </p>
+                          <p className="text-xs text-gray-400">
+                            {new Date(payment.createdAt).toLocaleDateString("en-AU", {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            })}
+                          </p>
+                        </div>
+
+                        <p className="text-sm font-semibold text-green-600">
+                          ${Number(payment.amount).toFixed(2)}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
               </div>
 
               {/* Expenses of this group */}

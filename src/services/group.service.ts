@@ -351,3 +351,23 @@ export const createSettlement = async (
 
   return data.settlement;
 };
+
+// Payment history of one group  ->  GET /api/groups/:groupId/settlements
+export const fetchGroupSettlements = async (
+  groupId: string,
+  token: string
+): Promise<Settlement[]> => {
+  const response = await fetch(`${API_BASE_URL}/groups/${groupId}/settlements`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to fetch payments");
+  }
+
+  return data.settlements;
+};
