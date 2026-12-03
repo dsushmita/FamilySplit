@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 
 import Navbar from "../components/Navbar";
 import ExpenseCard from "../components/ExpenseCard";
+import SettleUpForm from "../components/SettleUpForm";
 import {
   deleteExpense,
   fetchGroupBalances,
@@ -155,6 +156,8 @@ function GroupDetails() {
             </div>
 
             <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
+              {/* Left column: balances + settle up */}
+              <div className="space-y-6">
               {/* Members and their balances */}
               <section className="h-fit rounded-xl bg-white p-6 shadow-sm">
                 <h3 className="mb-4 text-xl font-bold text-gray-900">Balances</h3>
@@ -196,6 +199,17 @@ function GroupDetails() {
                   })}
                 </ul>
               </section>
+
+              {/* Record a payment; after saving, reload balances */}
+              {groupId && (
+                <SettleUpForm
+                  groupId={groupId}
+                  currentUserId={currentUserId}
+                  balances={balances}
+                  onSettled={() => setReloadKey((key) => key + 1)}
+                />
+              )}
+              </div>
 
               {/* Expenses of this group */}
               <section className="rounded-xl bg-white p-6 shadow-sm">

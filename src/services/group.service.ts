@@ -313,3 +313,41 @@ export const fetchAllExpenses = async (
 
   return data.expenses;
 };
+
+// ---------------------------------------------------------------------------
+// SETTLE UP
+// ---------------------------------------------------------------------------
+
+// One settle-up payment: fromUser paid toUser back
+export interface Settlement {
+  id: string;
+  amount: string; // e.g. "106.00"
+  createdAt: string;
+  groupId: string;
+  fromUser: { id: string; name: string; email: string };
+  toUser: { id: string; name: string; email: string };
+}
+
+// I paid a member back  ->  POST /api/groups/:groupId/settlements
+export const createSettlement = async (
+  groupId: string,
+  settlementData: { toUserId: string; amount: number },
+  token: string
+): Promise<Settlement> => {
+  const response = await fetch(`${API_BASE_URL}/groups/${groupId}/settlements`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(settlementData),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to record payment");
+  }
+
+  return data.settlement;
+};
