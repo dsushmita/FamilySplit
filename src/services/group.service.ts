@@ -1,5 +1,5 @@
 
-import { API_BASE_URL } from "./api";
+import { API_BASE_URL, apiFetch } from "./api";
 
 // Group data
 export interface Group {
@@ -36,7 +36,7 @@ export interface CreateExpenseData {
 export const fetchGroups = async (
   token: string
 ): Promise<Group[]> => {
-  const response = await fetch(`${API_BASE_URL}/groups`, {
+  const response = await apiFetch(`${API_BASE_URL}/groups`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },
@@ -56,7 +56,7 @@ export const createGroup = async (
   name: string,
   token: string
 ): Promise<Group> => {
-  const response = await fetch(`${API_BASE_URL}/groups`, {
+  const response = await apiFetch(`${API_BASE_URL}/groups`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -80,7 +80,7 @@ export const addGroupMember = async (
   email: string,
   token: string
 ): Promise<GroupMember> => {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE_URL}/groups/${groupId}/members`,
     {
       method: "POST",
@@ -108,7 +108,7 @@ export const fetchGroupMembers = async (
   groupId: string,
   token: string
 ): Promise<GroupMember[]> => {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE_URL}/groups/${groupId}/members`,
     {
       headers: {
@@ -134,7 +134,7 @@ export const createExpense = async (
   expense: CreateExpenseData,
   token: string
 ) => {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE_URL}/groups/${groupId}/expenses`,
     {
       method: "POST",
@@ -171,7 +171,7 @@ export interface RecentExpense {
 export const fetchRecentExpenses = async (
   token: string
 ): Promise<RecentExpense[]> => {
-  const response = await fetch(`${API_BASE_URL}/expenses/recent`, {
+  const response = await apiFetch(`${API_BASE_URL}/expenses/recent`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },
@@ -197,7 +197,7 @@ export interface Balances {
 
 // Get my balance in every group plus overall totals (Dashboard cards)
 export const fetchBalances = async (token: string): Promise<Balances> => {
-  const response = await fetch(`${API_BASE_URL}/expenses/balances`, {
+  const response = await apiFetch(`${API_BASE_URL}/expenses/balances`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },
@@ -239,7 +239,7 @@ export const fetchGroupExpenses = async (
   groupId: string,
   token: string
 ): Promise<GroupExpense[]> => {
-  const response = await fetch(`${API_BASE_URL}/groups/${groupId}/expenses`, {
+  const response = await apiFetch(`${API_BASE_URL}/groups/${groupId}/expenses`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },
@@ -259,7 +259,7 @@ export const fetchGroupBalances = async (
   groupId: string,
   token: string
 ): Promise<MemberBalance[]> => {
-  const response = await fetch(`${API_BASE_URL}/groups/${groupId}/balances`, {
+  const response = await apiFetch(`${API_BASE_URL}/groups/${groupId}/balances`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },
@@ -280,7 +280,7 @@ export const deleteExpense = async (
   expenseId: string,
   token: string
 ): Promise<void> => {
-  const response = await fetch(`${API_BASE_URL}/expenses/${expenseId}`, {
+  const response = await apiFetch(`${API_BASE_URL}/expenses/${expenseId}`, {
     method: "DELETE",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -299,7 +299,7 @@ export const deleteExpense = async (
 export const fetchAllExpenses = async (
   token: string
 ): Promise<RecentExpense[]> => {
-  const response = await fetch(`${API_BASE_URL}/expenses`, {
+  const response = await apiFetch(`${API_BASE_URL}/expenses`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },
@@ -334,7 +334,7 @@ export const createSettlement = async (
   settlementData: { toUserId: string; amount: number },
   token: string
 ): Promise<Settlement> => {
-  const response = await fetch(`${API_BASE_URL}/groups/${groupId}/settlements`, {
+  const response = await apiFetch(`${API_BASE_URL}/groups/${groupId}/settlements`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -357,7 +357,7 @@ export const fetchGroupSettlements = async (
   groupId: string,
   token: string
 ): Promise<Settlement[]> => {
-  const response = await fetch(`${API_BASE_URL}/groups/${groupId}/settlements`, {
+  const response = await apiFetch(`${API_BASE_URL}/groups/${groupId}/settlements`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },

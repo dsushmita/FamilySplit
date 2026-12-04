@@ -1,4 +1,4 @@
-import { API_BASE_URL } from "./api";
+import { API_BASE_URL, apiFetch } from "./api";
 
 interface RegisterData {
   name: string;
@@ -62,7 +62,7 @@ export const loginUser = async (
 
 // Get the logged-in user's ID from the backend (GET /api/profile)
 export const fetchCurrentUserId = async (token: string): Promise<string> => {
-  const response = await fetch(`${API_BASE_URL}/profile`, {
+  const response = await apiFetch(`${API_BASE_URL}/profile`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },

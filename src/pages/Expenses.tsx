@@ -3,13 +3,20 @@ import { Link } from "react-router-dom";
 
 import Navbar from "../components/Navbar";
 import ExpenseCard from "../components/ExpenseCard";
-import { fetchAllExpenses, type RecentExpense } from "../services/group.service";
+import { deleteExpense, fetchAllExpenses, type RecentExpense } from "../services/group.service";
+import { fetchCurrentUserId } from "../services/auth.service";
 
 // "View All" expenses page  ->  /expenses
 function Expenses() {
   const [expenses, setExpenses] = useState<RecentExpense[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  // For deleting expenses (same idea as the Group page)
+  const [currentUserId, setCurrentUserId] = useState(""); // to know which expenses I paid
+  const [deletingId, setDeletingId] = useState("");       // expense being deleted right now
+  const [deleteError, setDeleteError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);          // +1 = load the list again
 
   // Load all my expenses when the page opens
   useEffect(() => {
@@ -23,10 +30,15 @@ function Expenses() {
           throw new Error("Please log in first.");
         }
 
-        const data = await fetchAllExpenses(token); // GET /api/expenses
+        // Run both requests at the same time
+        const [data, userId] = await Promise.all([
+          fetchAllExpenses(token),   // GET /api/expenses
+          fetchCurrentUserId(token), // GET /api/profile
+        ]);
 
         if (active) {
           setExpenses(data);
+          setCurrentUserId(userId);
         }
       } catch (err) {
         if (active) {
@@ -44,7 +56,34 @@ function Expenses() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [reloadKey]);
+
+  // Delete one expense, then load the list again
+  const handleDelete = async (expenseId: string, description: string) => {
+    // Ask before deleting — this cannot be undone
+    if (!window.confirm(`Delete "${description}"? This cannot be undone.`)) {
+      return;
+    }
+
+    const token = sessionStorage.getItem("token");
+    if (!token) {
+      setDeleteError("Please log in first.");
+      return;
+    }
+
+    try {
+      setDeleteError("");
+      setDeletingId(expenseId);
+
+      await deleteExpense(expenseId, token); // DELETE /api/expenses/:expenseId
+
+      setReloadKey((key) => key + 1); // refresh the list, count and total
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Failed to delete expense.");
+    } finally {
+      setDeletingId("");
+    }
+  };
 
   // Total of all expenses, e.g. "212.00" + "50.00" -> 262
   const total = expenses.reduce((sum, expense) => sum + Number(expense.amount), 0);
@@ -79,6 +118,12 @@ function Expenses() {
 
         {/* Expense list */}
         <section className="mt-8 rounded-xl bg-white p-6 shadow-sm">
+          {deleteError && (
+            <p role="alert" className="mb-4 rounded-lg bg-red-100 p-3 text-sm text-red-700">
+              {deleteError}
+            </p>
+          )}
+
           {loading ? (
             <p className="text-gray-500">Loading expenses...</p>
           ) : error ? (
@@ -101,6 +146,13 @@ function Expenses() {
                     month: "short",
                     year: "numeric",
                   })}
+                  // Only the person who paid can delete, so only show the button to them
+                  onDelete={
+                    expense.paidBy.id === currentUserId
+                      ? () => handleDelete(expense.id, expense.description)
+                      : undefined
+                  }
+                  deleting={deletingId === expense.id}
                 />
               ))}
             </div>
