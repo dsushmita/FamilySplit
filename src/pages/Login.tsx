@@ -7,7 +7,6 @@ function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
 
   // Step 1: Validate login form
   const validateForm = (): boolean => {
@@ -35,10 +34,9 @@ function Login() {
   // Validate login details and authenticate with the backend.
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setError("");
 
-    if (!email.trim() || !password) {
-      setError("Email and password are required.");
+    // Check the form first (it sets the error message itself)
+    if (!validateForm()) {
       return;
     }
 
@@ -106,16 +104,6 @@ It is cleared when the tab's session ends. However, browser storage is accessibl
               className="mb-4 rounded-lg bg-red-100 p-3 text-sm text-red-700"
             >
               {error}
-            </p>
-          )}
-
-          {/* Success Message */}
-          {success && (
-            <p
-              role="status"
-              className="mb-4 rounded-lg bg-green-100 p-3 text-sm text-green-700"
-            >
-              {success}
             </p>
           )}
 
