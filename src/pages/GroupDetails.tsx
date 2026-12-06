@@ -192,12 +192,15 @@ function GroupDetails() {
               </div>
 
               <div className="flex gap-3">
-                <Link
-                  to={`/groups/${groupId}/add-member`}
-                  className="rounded-lg border border-purple-600 bg-white px-4 py-2 font-medium text-purple-600 hover:bg-purple-50"
-                >
-                  + Add Member
-                </Link>
+                {/* Only the creator can add members */}
+                {isCreator && (
+                  <Link
+                    to={`/groups/${groupId}/add-member`}
+                    className="rounded-lg border border-purple-600 bg-white px-4 py-2 font-medium text-purple-600 hover:bg-purple-50"
+                  >
+                    + Add Member
+                  </Link>
+                )}
 
                 <Link
                   to={`/expenses/create?groupId=${groupId}`}

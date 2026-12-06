@@ -2,7 +2,7 @@ type GroupCardProps = {
   name: string;
   members: number;
   balance: number;
-  onAddMember: () => void;
+  onAddMember?: () => void; // optional: only passed for the group creator
   onView: () => void; // open the Group details page
 };
 
@@ -20,13 +20,16 @@ function GroupCard({ name, members, balance, onAddMember, onView }: GroupCardPro
         </button>
 
         <p className="mt-1 text-sm text-gray-500">{members} members</p>
-        <button
-          type="button"
-          onClick={onAddMember}
-          className="mt-2 text-sm font-medium text-blue-600 hover:underline"
-        >
-          + Add Member
-        </button>
+        {/* Only show the button when onAddMember was passed */}
+        {onAddMember && (
+          <button
+            type="button"
+            onClick={onAddMember}
+            className="mt-2 text-sm font-medium text-blue-600 hover:underline"
+          >
+            + Add Member
+          </button>
+        )}
       </div>
 
       <p

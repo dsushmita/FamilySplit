@@ -9,6 +9,7 @@ import {
   type Balances,
   type Group,
 } from "../services/group.service";
+import { fetchCurrentUserId } from "../services/auth.service";
 
 // "View All" groups page  ->  /groups
 function Groups() {
@@ -16,6 +17,7 @@ function Groups() {
 
   const [groups, setGroups] = useState<Group[]>([]);
   const [balances, setBalances] = useState<Balances | null>(null);
+  const [currentUserId, setCurrentUserId] = useState(""); // to know which groups I created
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -31,15 +33,17 @@ function Groups() {
           throw new Error("Please log in first.");
         }
 
-        // Run both requests at the same time
-        const [groupsData, balancesData] = await Promise.all([
-          fetchGroups(token),   // GET /api/groups
-          fetchBalances(token), // GET /api/expenses/balances
+        // Run the 3 requests at the same time
+        const [groupsData, balancesData, userId] = await Promise.all([
+          fetchGroups(token),        // GET /api/groups
+          fetchBalances(token),      // GET /api/expenses/balances
+          fetchCurrentUserId(token), // GET /api/profile
         ]);
 
         if (active) {
           setGroups(groupsData);
           setBalances(balancesData);
+          setCurrentUserId(userId);
         }
       } catch (err) {
         if (active) {
@@ -109,7 +113,12 @@ function Groups() {
                   name={group.name}
                   members={group._count?.members ?? 0}
                   balance={getGroupBalance(group.id)}
-                  onAddMember={() => navigate(`/groups/${group.id}/add-member`)}
+                  // Only the creator can add members, so only show the button to them
+                  onAddMember={
+                    group.createdById === currentUserId
+                      ? () => navigate(`/groups/${group.id}/add-member`)
+                      : undefined
+                  }
                   onView={() => navigate(`/groups/${group.id}`)}
                 />
               ))}

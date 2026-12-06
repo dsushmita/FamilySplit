@@ -16,11 +16,13 @@ import {
   type Group,
   type RecentExpense,
 } from "../services/group.service";
+import { fetchCurrentUserId } from "../services/auth.service";
 
 function Dashboard() {
     const navigate = useNavigate();
   // Store groups, loading status and errors.
   const [groups, setGroups] = useState<Group[]>([]);
+  const [currentUserId, setCurrentUserId] = useState(""); // to know which groups I created
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -113,10 +115,15 @@ function Dashboard() {
           return;
         }
 
-        const data = await fetchGroups(token);
+        // Run both requests at the same time
+        const [data, userId] = await Promise.all([
+          fetchGroups(token),        // GET /api/groups
+          fetchCurrentUserId(token), // GET /api/profile
+        ]);
 
         if (active) {
           setGroups(data);
+          setCurrentUserId(userId);
         }
       } catch (err) {
         if (active) {
@@ -238,7 +245,12 @@ function Dashboard() {
                     name={group.name}
                     members={group._count?.members ?? 0}
                     balance={getGroupBalance(group.id)}
-                    onAddMember={() => navigate(`/groups/${group.id}/add-member`)}
+                    // Only the creator can add members, so only show the button to them
+                    onAddMember={
+                      group.createdById === currentUserId
+                        ? () => navigate(`/groups/${group.id}/add-member`)
+                        : undefined
+                    }
                     onView={() => navigate(`/groups/${group.id}`)}
                   />
                 ))}
