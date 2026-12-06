@@ -371,3 +371,24 @@ export const fetchGroupSettlements = async (
 
   return data.settlements;
 };
+
+// Remove a member, or leave the group (when userId is me)
+//   ->  DELETE /api/groups/:groupId/members/:userId
+export const removeGroupMember = async (
+  groupId: string,
+  userId: string,
+  token: string
+): Promise<void> => {
+  const response = await apiFetch(`${API_BASE_URL}/groups/${groupId}/members/${userId}`, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to remove member");
+  }
+};

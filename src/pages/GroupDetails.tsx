@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
 import Navbar from "../components/Navbar";
 import ExpenseCard from "../components/ExpenseCard";
@@ -10,6 +10,7 @@ import {
   fetchGroupExpenses,
   fetchGroups,
   fetchGroupSettlements,
+  removeGroupMember,
   type GroupExpense,
   type MemberBalance,
   type Settlement,
@@ -19,6 +20,7 @@ import { fetchCurrentUserId } from "../services/auth.service";
 function GroupDetails() {
   // Read the group ID from the URL: /groups/:groupId
   const { groupId } = useParams<{ groupId: string }>();
+  const navigate = useNavigate();
 
   const [groupName, setGroupName] = useState("");
   const [balances, setBalances] = useState<MemberBalance[]>([]);
@@ -32,6 +34,11 @@ function GroupDetails() {
   const [deletingId, setDeletingId] = useState("");       // expense being deleted right now
   const [deleteError, setDeleteError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);          // +1 = load the data again
+
+  // For removing members / leaving the group
+  const [creatorId, setCreatorId] = useState("");         // who created the group
+  const [removingId, setRemovingId] = useState("");       // member being removed right now
+  const [memberError, setMemberError] = useState("");
 
   // Load everything for this group when the page opens (and again when reloadKey changes)
   useEffect(() => {
@@ -61,6 +68,7 @@ function GroupDetails() {
         if (active) {
           const group = groups.find((item) => item.id === groupId);
           setGroupName(group?.name ?? "Group");
+          setCreatorId(group?.createdById ?? "");
           setBalances(balancesData);
           setExpenses(expensesData);
           setCurrentUserId(userId);
@@ -111,6 +119,46 @@ function GroupDetails() {
     }
   };
 
+  // Remove a member, or leave the group (when memberId is me)
+  const handleRemoveMember = async (memberId: string, name: string) => {
+    const isLeaving = memberId === currentUserId;
+
+    const question = isLeaving
+      ? `Leave "${groupName}"? You will no longer see this group.`
+      : `Remove ${name} from "${groupName}"?`;
+
+    if (!window.confirm(question)) {
+      return;
+    }
+
+    const token = sessionStorage.getItem("token");
+    if (!token || !groupId) {
+      setMemberError("Please log in first.");
+      return;
+    }
+
+    try {
+      setMemberError("");
+      setRemovingId(memberId);
+
+      await removeGroupMember(groupId, memberId, token); // DELETE /api/groups/:groupId/members/:userId
+
+      if (isLeaving) {
+        navigate("/groups", { replace: true }); // I'm not in this group anymore
+      } else {
+        setReloadKey((key) => key + 1);        // refresh the member list
+      }
+    } catch (err) {
+      // e.g. "Balance must be settled ($0.00) before leaving"
+      setMemberError(err instanceof Error ? err.message : "Failed to remove member.");
+    } finally {
+      setRemovingId("");
+    }
+  };
+
+  // Am I the person who created this group?
+  const isCreator = currentUserId !== "" && currentUserId === creatorId;
+
   // Total of all expenses in this group, e.g. "212.00" + "50.00" -> 262
   const totalSpent = expenses.reduce(
     (sum, expense) => sum + Number(expense.amount),
@@ -157,6 +205,18 @@ function GroupDetails() {
                 >
                   + Add Expense
                 </Link>
+
+                {/* Everyone except the creator can leave */}
+                {!isCreator && currentUserId && (
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveMember(currentUserId, "")}
+                    disabled={removingId === currentUserId}
+                    className="rounded-lg border border-red-500 bg-white px-4 py-2 font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                  >
+                    {removingId === currentUserId ? "Leaving..." : "Leave Group"}
+                  </button>
+                )}
               </div>
             </div>
 
@@ -166,6 +226,12 @@ function GroupDetails() {
               {/* Members and their balances */}
               <section className="h-fit rounded-xl bg-white p-6 shadow-sm">
                 <h3 className="mb-4 text-xl font-bold text-gray-900">Balances</h3>
+
+                {memberError && (
+                  <p role="alert" className="mb-4 rounded-lg bg-red-100 p-3 text-sm text-red-700">
+                    {memberError}
+                  </p>
+                )}
 
                 <ul className="divide-y divide-gray-100">
                   {balances.map((member) => {
@@ -199,6 +265,18 @@ function GroupDetails() {
                               ? `Owes $${Math.abs(balance).toFixed(2)}`
                               : "Settled"}
                         </p>
+
+                        {/* Only the creator can remove others */}
+                        {isCreator && member.user.id !== currentUserId && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveMember(member.user.id, member.user.name)}
+                            disabled={removingId === member.user.id}
+                            className="ml-4 text-sm font-medium text-red-600 hover:underline disabled:opacity-50"
+                          >
+                            {removingId === member.user.id ? "Removing..." : "Remove"}
+                          </button>
+                        )}
                       </li>
                     );
                   })}
