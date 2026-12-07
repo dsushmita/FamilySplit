@@ -4,6 +4,7 @@ type ExpenseCardProps = {
   paidBy: string;
   amount: number;
   date: string;
+  onEdit?: () => void;   // optional: only passed when the user is allowed to edit
   onDelete?: () => void; // optional: only passed when the user is allowed to delete
   deleting?: boolean;    // true while the delete request is running
 };
@@ -14,6 +15,7 @@ function ExpenseCard({
   paidBy,
   amount,
   date,
+  onEdit,
   onDelete,
   deleting = false,
 }: ExpenseCardProps) {
@@ -38,17 +40,30 @@ function ExpenseCard({
           ${amount.toFixed(2)}
         </p>
 
-        {/* Delete button only shows when onDelete is passed */}
-        {onDelete && (
-          <button
-            type="button"
-            onClick={onDelete}
-            disabled={deleting}
-            className="mt-2 text-sm font-medium text-red-500 hover:underline disabled:opacity-50"
-          >
-            {deleting ? "Deleting..." : "Delete"}
-          </button>
-        )}
+        <div className="mt-2 flex justify-end gap-3">
+          {/* Edit button only shows when onEdit is passed */}
+          {onEdit && (
+            <button
+              type="button"
+              onClick={onEdit}
+              className="text-sm font-medium text-purple-600 hover:underline"
+            >
+              Edit
+            </button>
+          )}
+
+          {/* Delete button only shows when onDelete is passed */}
+          {onDelete && (
+            <button
+              type="button"
+              onClick={onDelete}
+              disabled={deleting}
+              className="text-sm font-medium text-red-500 hover:underline disabled:opacity-50"
+            >
+              {deleting ? "Deleting..." : "Delete"}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

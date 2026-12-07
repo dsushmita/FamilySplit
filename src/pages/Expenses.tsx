@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import Navbar from "../components/Navbar";
 import ExpenseCard from "../components/ExpenseCard";
@@ -8,6 +8,7 @@ import { fetchCurrentUserId } from "../services/auth.service";
 
 // "View All" expenses page  ->  /expenses
 function Expenses() {
+  const navigate = useNavigate();
   const [expenses, setExpenses] = useState<RecentExpense[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -146,7 +147,12 @@ function Expenses() {
                     month: "short",
                     year: "numeric",
                   })}
-                  // Only the person who paid can delete, so only show the button to them
+                  // Only the person who paid can edit / delete, so only show the buttons to them
+                  onEdit={
+                    expense.paidBy.id === currentUserId
+                      ? () => navigate(`/expenses/${expense.id}/edit`)
+                      : undefined
+                  }
                   onDelete={
                     expense.paidBy.id === currentUserId
                       ? () => handleDelete(expense.id, expense.description)

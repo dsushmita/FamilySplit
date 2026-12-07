@@ -10,6 +10,7 @@ import AddExpense from "./pages/AddExpense";
 import GroupDetails from "./pages/GroupDetails";
 import Groups from "./pages/Groups";
 import Expenses from "./pages/Expenses";
+import EditExpense from "./pages/EditExpense";
 import ProtectedRoute from "./components/ProtectedRoute";
 
 function App() {
@@ -29,6 +30,7 @@ function App() {
           <Route path="/groups/:groupId/add-member" element={<AddMember />} />
           <Route path="/expenses" element={<Expenses />} />
           <Route path="/expenses/create" element={<AddExpense />} />
+          <Route path="/expenses/:expenseId/edit" element={<EditExpense />} />
         </Route>
       </Routes>
     </BrowserRouter>

@@ -218,6 +218,7 @@ export interface GroupExpense {
   description: string;
   amount: string; // e.g. "212.00"
   createdAt: string;
+  groupId: string;
   paidBy: { id: string; name: string; email: string };
   splits: {
     id: string;
@@ -370,6 +371,50 @@ export const fetchGroupSettlements = async (
   }
 
   return data.settlements;
+};
+
+// One expense (for the Edit page)  ->  GET /api/expenses/:expenseId
+export const fetchExpense = async (
+  expenseId: string,
+  token: string
+): Promise<GroupExpense> => {
+  const response = await apiFetch(`${API_BASE_URL}/expenses/${expenseId}`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to fetch expense");
+  }
+
+  return data.expense;
+};
+
+// Edit an expense (only the payer)  ->  PUT /api/expenses/:expenseId
+export const updateExpense = async (
+  expenseId: string,
+  expenseData: { description: string; amount: number },
+  token: string
+): Promise<GroupExpense> => {
+  const response = await apiFetch(`${API_BASE_URL}/expenses/${expenseId}`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(expenseData),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to update expense");
+  }
+
+  return data.expense;
 };
 
 // Remove a member, or leave the group (when userId is me)

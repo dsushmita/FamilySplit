@@ -358,7 +358,12 @@ function GroupDetails() {
                           month: "short",
                           year: "numeric",
                         })}
-                        // Only the person who paid can delete, so only show the button to them
+                        // Only the person who paid can edit / delete, so only show the buttons to them
+                        onEdit={
+                          expense.paidBy.id === currentUserId
+                            ? () => navigate(`/expenses/${expense.id}/edit`)
+                            : undefined
+                        }
                         onDelete={
                           expense.paidBy.id === currentUserId
                             ? () => handleDelete(expense.id, expense.description)
