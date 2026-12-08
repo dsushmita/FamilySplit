@@ -6,6 +6,7 @@ import ExpenseCard from "../components/ExpenseCard";
 import SettleUpForm from "../components/SettleUpForm";
 import {
   deleteExpense,
+  deleteSettlement,
   fetchGroupBalances,
   fetchGroupExpenses,
   fetchGroups,
@@ -39,6 +40,10 @@ function GroupDetails() {
   const [creatorId, setCreatorId] = useState("");         // who created the group
   const [removingId, setRemovingId] = useState("");       // member being removed right now
   const [memberError, setMemberError] = useState("");
+
+  // For deleting payments
+  const [deletingPaymentId, setDeletingPaymentId] = useState(""); // payment being deleted right now
+  const [paymentError, setPaymentError] = useState("");
 
   // Load everything for this group when the page opens (and again when reloadKey changes)
   useEffect(() => {
@@ -153,6 +158,32 @@ function GroupDetails() {
       setMemberError(err instanceof Error ? err.message : "Failed to remove member.");
     } finally {
       setRemovingId("");
+    }
+  };
+
+  // Delete a payment I made, then reload (the debt comes back)
+  const handleDeletePayment = async (paymentId: string, toName: string, amount: string) => {
+    if (!window.confirm(`Delete your $${Number(amount).toFixed(2)} payment to ${toName}?`)) {
+      return;
+    }
+
+    const token = sessionStorage.getItem("token");
+    if (!token || !groupId) {
+      setPaymentError("Please log in first.");
+      return;
+    }
+
+    try {
+      setPaymentError("");
+      setDeletingPaymentId(paymentId);
+
+      await deleteSettlement(groupId, paymentId, token); // DELETE /api/groups/:groupId/settlements/:id
+
+      setReloadKey((key) => key + 1); // refresh payments and balances
+    } catch (err) {
+      setPaymentError(err instanceof Error ? err.message : "Failed to delete payment.");
+    } finally {
+      setDeletingPaymentId("");
     }
   };
 
@@ -300,6 +331,12 @@ function GroupDetails() {
               <section className="h-fit rounded-xl bg-white p-6 shadow-sm">
                 <h3 className="mb-4 text-xl font-bold text-gray-900">Payments</h3>
 
+                {paymentError && (
+                  <p role="alert" className="mb-4 rounded-lg bg-red-100 p-3 text-sm text-red-700">
+                    {paymentError}
+                  </p>
+                )}
+
                 {settlements.length === 0 ? (
                   <p className="text-gray-500">No payments yet.</p>
                 ) : (
@@ -322,9 +359,25 @@ function GroupDetails() {
                           </p>
                         </div>
 
-                        <p className="text-sm font-semibold text-green-600">
-                          ${Number(payment.amount).toFixed(2)}
-                        </p>
+                        <div className="text-right">
+                          <p className="text-sm font-semibold text-green-600">
+                            ${Number(payment.amount).toFixed(2)}
+                          </p>
+
+                          {/* Only the person who paid can delete it */}
+                          {payment.fromUser.id === currentUserId && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleDeletePayment(payment.id, payment.toUser.name, payment.amount)
+                              }
+                              disabled={deletingPaymentId === payment.id}
+                              className="mt-1 text-xs font-medium text-red-500 hover:underline disabled:opacity-50"
+                            >
+                              {deletingPaymentId === payment.id ? "Deleting..." : "Delete"}
+                            </button>
+                          )}
+                        </div>
                       </li>
                     ))}
                   </ul>

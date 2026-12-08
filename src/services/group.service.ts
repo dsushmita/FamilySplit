@@ -373,6 +373,30 @@ export const fetchGroupSettlements = async (
   return data.settlements;
 };
 
+// Undo a payment (only the person who paid)
+//   ->  DELETE /api/groups/:groupId/settlements/:settlementId
+export const deleteSettlement = async (
+  groupId: string,
+  settlementId: string,
+  token: string
+): Promise<void> => {
+  const response = await apiFetch(
+    `${API_BASE_URL}/groups/${groupId}/settlements/${settlementId}`,
+    {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to delete payment");
+  }
+};
+
 // One expense (for the Edit page)  ->  GET /api/expenses/:expenseId
 export const fetchExpense = async (
   expenseId: string,
