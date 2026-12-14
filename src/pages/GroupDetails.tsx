@@ -17,6 +17,7 @@ import {
   type Settlement,
 } from "../services/group.service";
 import { fetchCurrentUserId } from "../services/auth.service";
+import { suggestPayments } from "../utils/suggestPayments";
 
 function GroupDetails() {
   // Read the group ID from the URL: /groups/:groupId
@@ -187,6 +188,9 @@ function GroupDetails() {
     }
   };
 
+  // "Who owes whom" suggestions, calculated from the balances (no API call needed)
+  const suggestions = suggestPayments(balances);
+
   // Am I the person who created this group?
   const isCreator = currentUserId !== "" && currentUserId === creatorId;
 
@@ -315,6 +319,41 @@ function GroupDetails() {
                     );
                   })}
                 </ul>
+              </section>
+
+              {/* Who owes whom: simplest way to settle everyone */}
+              <section className="h-fit rounded-xl bg-white p-6 shadow-sm">
+                <h3 className="mb-4 text-xl font-bold text-gray-900">Who Owes Whom</h3>
+
+                {suggestions.length === 0 ? (
+                  <p className="text-gray-500">Everyone is settled up. 🎉</p>
+                ) : (
+                  <ul className="divide-y divide-gray-100">
+                    {suggestions.map((payment) => {
+                      const iPay = payment.from.id === currentUserId;
+                      const iReceive = payment.to.id === currentUserId;
+
+                      return (
+                        <li
+                          key={`${payment.from.id}-${payment.to.id}`}
+                          className={`flex items-center justify-between py-3 ${
+                            iPay || iReceive ? "font-semibold" : ""
+                          }`}
+                        >
+                          <p className="text-gray-800">
+                            {iPay ? "You" : payment.from.name}
+                            <span className="mx-2 text-gray-400">→</span>
+                            {iReceive ? "you" : payment.to.name}
+                          </p>
+
+                          <p className={iPay ? "text-red-500" : iReceive ? "text-green-600" : "text-gray-700"}>
+                            ${payment.amount.toFixed(2)}
+                          </p>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
               </section>
 
               {/* Record a payment; after saving, reload balances */}
