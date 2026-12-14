@@ -19,6 +19,10 @@ function Expenses() {
   const [deleteError, setDeleteError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);          // +1 = load the list again
 
+  // Search & filter
+  const [search, setSearch] = useState("");          // text typed in the search box
+  const [groupFilter, setGroupFilter] = useState(""); // "" = all groups
+
   // Load all my expenses when the page opens
   useEffect(() => {
     let active = true;
@@ -86,8 +90,30 @@ function Expenses() {
     }
   };
 
-  // Total of all expenses, e.g. "212.00" + "50.00" -> 262
-  const total = expenses.reduce((sum, expense) => sum + Number(expense.amount), 0);
+  // Groups for the dropdown, taken from the expenses (each group only once)
+  const groupOptions = [
+    ...new Map(expenses.map((expense) => [expense.group.id, expense.group.name])),
+  ]; // [[id, name], ...]
+
+  // Apply search and group filter. No API call: all expenses are already loaded.
+  const searchText = search.trim().toLowerCase();
+
+  const filteredExpenses = expenses.filter((expense) => {
+    const matchesGroup = !groupFilter || expense.group.id === groupFilter;
+
+    // Search in the description and the payer's name, ignoring upper/lower case
+    const matchesSearch =
+      !searchText ||
+      expense.description.toLowerCase().includes(searchText) ||
+      expense.paidBy.name.toLowerCase().includes(searchText);
+
+    return matchesGroup && matchesSearch;
+  });
+
+  const isFiltering = searchText !== "" || groupFilter !== "";
+
+  // Total of the expenses shown, e.g. "212.00" + "50.00" -> 262
+  const total = filteredExpenses.reduce((sum, expense) => sum + Number(expense.amount), 0);
 
   return (
     <div className="min-h-screen bg-gray-100">
@@ -105,7 +131,9 @@ function Expenses() {
             <p className="mt-2 text-gray-600">
               {loading
                 ? "Expenses from all your groups, newest first."
-                : `${expenses.length} expenses · $${total.toFixed(2)} in total`}
+                : isFiltering
+                  ? `${filteredExpenses.length} of ${expenses.length} expenses · $${total.toFixed(2)}`
+                  : `${expenses.length} expenses · $${total.toFixed(2)} in total`}
             </p>
           </div>
 
@@ -117,8 +145,47 @@ function Expenses() {
           </Link>
         </div>
 
+        {/* Search & filter */}
+        <div className="mt-6 flex flex-wrap gap-3">
+          <input
+            type="search"
+            placeholder="Search by description or payer..."
+            aria-label="Search expenses"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            className="min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2"
+          />
+
+          <select
+            aria-label="Filter by group"
+            value={groupFilter}
+            onChange={(event) => setGroupFilter(event.target.value)}
+            className="rounded-lg border border-gray-300 bg-white px-3 py-2"
+          >
+            <option value="">All groups</option>
+            {groupOptions.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+
+          {isFiltering && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch("");
+                setGroupFilter("");
+              }}
+              className="rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-200"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+
         {/* Expense list */}
-        <section className="mt-8 rounded-xl bg-white p-6 shadow-sm">
+        <section className="mt-4 rounded-xl bg-white p-6 shadow-sm">
           {deleteError && (
             <p role="alert" className="mb-4 rounded-lg bg-red-100 p-3 text-sm text-red-700">
               {deleteError}
@@ -133,9 +200,11 @@ function Expenses() {
             </p>
           ) : expenses.length === 0 ? (
             <p className="text-gray-500">No expenses yet. Add your first expense!</p>
+          ) : filteredExpenses.length === 0 ? (
+            <p className="text-gray-500">No expenses match your search.</p>
           ) : (
             <div className="space-y-4">
-              {expenses.map((expense) => (
+              {filteredExpenses.map((expense) => (
                 <ExpenseCard
                   key={expense.id}
                   title={expense.description}
