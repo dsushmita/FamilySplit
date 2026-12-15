@@ -1,5 +1,8 @@
 // Base URL for the FamilySplit backend.
-export const API_BASE_URL = "http://localhost:3001/api";
+// - On Vercel we set VITE_API_URL to the Render backend, e.g. https://familysplit-api.onrender.com/api
+// - On my laptop it isn't set, so we use the local backend.
+// Vite only exposes env variables that start with VITE_ to the browser code.
+export const API_BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3001/api";
 
 // fetch() for requests that need a login token.
 // Works exactly like fetch, plus ONE extra rule:
