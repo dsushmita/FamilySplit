@@ -30,6 +30,9 @@ export interface CreateExpenseData {
   description: string;
   amount: number;
   paidById: string;
+  // Optional custom split: exact amount per person, e.g. [{ userId, amount: "60.00" }]
+  // Leave it out for an equal split.
+  splits?: { userId: string; amount: string }[];
 }
 
 // Get all groups
