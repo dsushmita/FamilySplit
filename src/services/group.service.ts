@@ -423,7 +423,12 @@ export const fetchExpense = async (
 // Edit an expense (only the payer)  ->  PUT /api/expenses/:expenseId
 export const updateExpense = async (
   expenseId: string,
-  expenseData: { description: string; amount: number },
+  expenseData: {
+    description: string;
+    amount: number;
+    // Optional: new exact amount per person, e.g. [{ userId, amount: "60.00" }]
+    splits?: { userId: string; amount: string }[];
+  },
   token: string
 ): Promise<GroupExpense> => {
   const response = await apiFetch(`${API_BASE_URL}/expenses/${expenseId}`, {
