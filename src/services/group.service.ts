@@ -33,6 +33,8 @@ export interface CreateExpenseData {
   // Optional custom split: exact amount per person, e.g. [{ userId, amount: "60.00" }]
   // Leave it out for an equal split.
   splits?: { userId: string; amount: string }[];
+  date?: string;     // when it happened, "2026-12-12"
+  category?: string; // "food", "rent", ...
 }
 
 // Get all groups
@@ -166,6 +168,8 @@ export interface RecentExpense {
   description: string;
   amount: string; // the backend sends money as text, e.g. "212.00"
   createdAt: string;
+  spentAt: string;  // when it happened
+  category: string; // "food", "rent", ...
   group: { id: string; name: string };
   paidBy: { id: string; name: string; email: string };
 }
@@ -221,6 +225,8 @@ export interface GroupExpense {
   description: string;
   amount: string; // e.g. "212.00"
   createdAt: string;
+  spentAt: string;  // when it happened
+  category: string; // "food", "rent", ...
   groupId: string;
   paidBy: { id: string; name: string; email: string };
   splits: {
@@ -428,6 +434,8 @@ export const updateExpense = async (
     amount: number;
     // Optional: new exact amount per person, e.g. [{ userId, amount: "60.00" }]
     splits?: { userId: string; amount: string }[];
+    date?: string;     // "2026-12-12"
+    category?: string; // "food", ...
   },
   token: string
 ): Promise<GroupExpense> => {

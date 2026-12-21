@@ -5,6 +5,7 @@ import { Link, useNavigate } from "react-router-dom";
 import BalanceCard from "../components/BalanceCard";
 import GroupCard from "../components/GroupCard";
 import ExpenseCard from "../components/ExpenseCard";
+import { formatExpenseDate } from "../utils/expenseDisplay";
 import Navbar from "../components/Navbar";
 
 
@@ -289,14 +290,11 @@ function Dashboard() {
                   <ExpenseCard
                     key={expense.id}
                     title={expense.description}
+                    category={expense.category}
                     group={expense.group.name}
                     paidBy={expense.paidBy.name}
                     amount={Number(expense.amount)} // "212.00" -> 212
-                    date={new Date(expense.createdAt).toLocaleDateString("en-AU", {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    })} // -> "27 Nov 2026"
+                    date={formatExpenseDate(expense.spentAt)} // -> "27 Nov 2026"
                   />
                 ))}
               </div>

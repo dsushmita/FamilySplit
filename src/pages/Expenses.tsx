@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 
 import Navbar from "../components/Navbar";
 import ExpenseCard from "../components/ExpenseCard";
+import { formatExpenseDate } from "../utils/expenseDisplay";
 import { deleteExpense, fetchAllExpenses, type RecentExpense } from "../services/group.service";
 import { fetchCurrentUserId } from "../services/auth.service";
 
@@ -208,14 +209,11 @@ function Expenses() {
                 <ExpenseCard
                   key={expense.id}
                   title={expense.description}
+                  category={expense.category}
                   group={expense.group.name}
                   paidBy={expense.paidBy.name}
                   amount={Number(expense.amount)}
-                  date={new Date(expense.createdAt).toLocaleDateString("en-AU", {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                  })}
+                  date={formatExpenseDate(expense.spentAt)}
                   // Only the person who paid can edit / delete, so only show the buttons to them
                   onEdit={
                     expense.paidBy.id === currentUserId

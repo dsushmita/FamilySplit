@@ -2,6 +2,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Navbar from "../components/Navbar";
+import { CATEGORIES, todayDateText } from "../utils/expenseDisplay";
 
 import {
   fetchGroups,
@@ -23,6 +24,8 @@ function AddExpense() {
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [paidById, setPaidById] = useState("");
+  const [date, setDate] = useState(todayDateText()); // "2026-12-20", today by default
+  const [category, setCategory] = useState("other");
 
   // Split method: "equal" (default) or "custom" (exact amount per person)
   const [splitMethod, setSplitMethod] = useState<"equal" | "custom">("equal");
@@ -249,6 +252,10 @@ function AddExpense() {
       );
     }
 
+    if (!date) {
+      return setError("Please choose a date.");
+    }
+
     if (membersLoading || membersError || !payer) {
       return setError("Please choose a valid payer.");
     }
@@ -293,6 +300,8 @@ function AddExpense() {
           amount: numericAmount,
           paidById,
           splits: customSplits,
+          date,     // "2026-12-20"
+          category, // "food"
         },
         token
       );
@@ -428,6 +437,41 @@ function AddExpense() {
                   placeholder="0.00"
                   className="w-full rounded-lg border border-gray-300 p-3 pl-7"
                 />
+              </div>
+
+              {/* Date + Category, side by side */}
+              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="date" className="mb-2 block text-sm font-medium">
+                    Date
+                  </label>
+                  <input
+                    id="date"
+                    type="date"
+                    value={date}
+                    max={todayDateText()} // the calendar won't allow future days
+                    onChange={(event) => setDate(event.target.value)}
+                    className="w-full rounded-lg border border-gray-300 bg-white p-3"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="category" className="mb-2 block text-sm font-medium">
+                    Category
+                  </label>
+                  <select
+                    id="category"
+                    value={category}
+                    onChange={(event) => setCategory(event.target.value)}
+                    className="w-full rounded-lg border border-gray-300 bg-white p-3"
+                  >
+                    {CATEGORIES.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.icon} {item.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               {/* Paid by */}

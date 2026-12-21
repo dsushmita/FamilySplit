@@ -10,6 +10,7 @@ import {
 } from "../services/group.service";
 import { fetchCurrentUserId } from "../services/auth.service";
 import { centsToText, moneyPattern, splitEquallyCents, textToCents } from "../utils/money";
+import { CATEGORIES, todayDateText } from "../utils/expenseDisplay";
 
 type Person = { id: string; name: string };
 
@@ -27,6 +28,8 @@ function EditExpense() {
   // Form fields
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
+  const [date, setDate] = useState("");             // "2026-12-12"
+  const [category, setCategory] = useState("other");
   const [splitMethod, setSplitMethod] = useState<"equal" | "custom">("equal");
   const [customAmounts, setCustomAmounts] = useState<Record<string, string>>({}); // { userId: "60.00" }
   const [saving, setSaving] = useState(false);
@@ -85,6 +88,8 @@ function EditExpense() {
         setPeople([...peopleMap].map(([id, name]) => ({ id, name })));
         setDescription(expenseData.description);
         setAmount(Number(expenseData.amount).toFixed(2)); // "212.00"
+        setDate(expenseData.spentAt.slice(0, 10));         // "2026-12-12T12:00:00.000Z" -> "2026-12-12"
+        setCategory(expenseData.category);
         setCustomAmounts(currentAmounts);
         setSplitMethod(wasEqual ? "equal" : "custom"); // open in the mode it was saved with
       } catch (err) {
@@ -141,6 +146,11 @@ function EditExpense() {
       return;
     }
 
+    if (!date) {
+      setError("Please choose a date.");
+      return;
+    }
+
     if (splitMethod === "custom") {
       if (hasInvalidCustomAmount) {
         setError("Each custom amount must be a number with up to 2 decimals.");
@@ -186,7 +196,7 @@ function EditExpense() {
       // PUT /api/expenses/:expenseId
       await updateExpense(
         expenseId,
-        { description: description.trim(), amount: totalCents / 100, splits },
+        { description: description.trim(), amount: totalCents / 100, splits, date, category },
         token
       );
 
@@ -256,6 +266,41 @@ function EditExpense() {
                   onChange={(event) => setAmount(event.target.value)}
                   className="w-full rounded-lg border border-gray-300 px-3 py-2"
                 />
+              </div>
+
+              {/* Date + Category, side by side */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="date" className="mb-1 block text-sm font-medium text-gray-700">
+                    Date
+                  </label>
+                  <input
+                    id="date"
+                    type="date"
+                    value={date}
+                    max={todayDateText()} // no future days
+                    onChange={(event) => setDate(event.target.value)}
+                    className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="category" className="mb-1 block text-sm font-medium text-gray-700">
+                    Category
+                  </label>
+                  <select
+                    id="category"
+                    value={category}
+                    onChange={(event) => setCategory(event.target.value)}
+                    className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2"
+                  >
+                    {CATEGORIES.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.icon} {item.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               {/* Equal / Custom switch */}

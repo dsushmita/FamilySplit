@@ -1,5 +1,8 @@
+import { categoryInfo } from "../utils/expenseDisplay";
+
 type ExpenseCardProps = {
   title: string;
+  category?: string;     // "food" -> shows 🍔 (default: "other")
   group: string;
   paidBy: string;
   amount: number;
@@ -11,6 +14,7 @@ type ExpenseCardProps = {
 
 function ExpenseCard({
   title,
+  category = "other",
   group,
   paidBy,
   amount,
@@ -21,7 +25,17 @@ function ExpenseCard({
 }: ExpenseCardProps) {
   return (
     <div className="flex items-center justify-between rounded-lg border border-gray-100 p-4">
-      <div>
+      <div className="flex items-center gap-3">
+        {/* Category icon, e.g. 🍔 (title= shows the name when you hover) */}
+        <span
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-purple-50 text-xl"
+          title={categoryInfo(category).label}
+          aria-label={categoryInfo(category).label}
+        >
+          {categoryInfo(category).icon}
+        </span>
+
+        <div>
         <h4 className="font-semibold text-gray-800">
           {title}
         </h4>
@@ -33,6 +47,7 @@ function ExpenseCard({
         <p className="mt-1 text-xs text-gray-400">
           Paid by {paidBy} • {date}
         </p>
+        </div>
       </div>
 
       <div className="text-right">
