@@ -457,6 +457,44 @@ export const updateExpense = async (
   return data.expense;
 };
 
+// Rename a group (creator only)  ->  PATCH /api/groups/:groupId
+export const renameGroup = async (
+  groupId: string,
+  name: string,
+  token: string
+): Promise<void> => {
+  const response = await apiFetch(`${API_BASE_URL}/groups/${groupId}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ name }),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to rename group");
+  }
+};
+
+// Delete a group (creator only, everyone settled)  ->  DELETE /api/groups/:groupId
+export const deleteGroup = async (groupId: string, token: string): Promise<void> => {
+  const response = await apiFetch(`${API_BASE_URL}/groups/${groupId}`, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to delete group");
+  }
+};
+
 // Remove a member, or leave the group (when userId is me)
 //   ->  DELETE /api/groups/:groupId/members/:userId
 export const removeGroupMember = async (

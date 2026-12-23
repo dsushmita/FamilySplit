@@ -13,6 +13,8 @@ import {
   fetchGroups,
   fetchGroupSettlements,
   removeGroupMember,
+  renameGroup,
+  deleteGroup,
   type GroupExpense,
   type MemberBalance,
   type Settlement,
@@ -46,6 +48,13 @@ function GroupDetails() {
   // For deleting payments
   const [deletingPaymentId, setDeletingPaymentId] = useState(""); // payment being deleted right now
   const [paymentError, setPaymentError] = useState("");
+
+  // For renaming / deleting the group (creator only)
+  const [isRenaming, setIsRenaming] = useState(false);    // true = show the name text box
+  const [newName, setNewName] = useState("");             // text typed in the box
+  const [savingName, setSavingName] = useState(false);
+  const [deletingGroup, setDeletingGroup] = useState(false);
+  const [groupError, setGroupError] = useState("");
 
   // Load everything for this group when the page opens (and again when reloadKey changes)
   useEffect(() => {
@@ -189,6 +198,88 @@ function GroupDetails() {
     }
   };
 
+  // Open the rename box, filled with the current name
+  const startRenaming = () => {
+    setNewName(groupName);
+    setGroupError("");
+    setIsRenaming(true);
+  };
+
+  // Save the new group name
+  const handleRename = async (event: React.FormEvent) => {
+    event.preventDefault(); // stop the page from reloading
+
+    const name = newName.trim();
+
+    // Same rules as the backend
+    if (!name) {
+      setGroupError("Group name is required.");
+      return;
+    }
+    if (name.length > 100) {
+      setGroupError("Group name must be 100 characters or fewer.");
+      return;
+    }
+
+    const token = sessionStorage.getItem("token");
+    if (!token || !groupId) {
+      setGroupError("Please log in first.");
+      return;
+    }
+
+    try {
+      setSavingName(true);
+      setGroupError("");
+
+      await renameGroup(groupId, name, token); // PATCH /api/groups/:groupId
+
+      setGroupName(name);   // show the new name right away
+      setIsRenaming(false); // close the box
+    } catch (err) {
+      setGroupError(err instanceof Error ? err.message : "Failed to rename group.");
+    } finally {
+      setSavingName(false);
+    }
+  };
+
+  // Is everyone at $0? (needed before deleting the group)
+  const everyoneSettled = balances.every((member) => Number(member.balance) === 0);
+
+  // Delete the whole group, then go to My Groups
+  const handleDeleteGroup = async () => {
+    // Check first, so we can explain why it's not allowed (the backend checks again)
+    if (!everyoneSettled) {
+      setGroupError("Everyone must be settled up ($0.00) before the group can be deleted.");
+      return;
+    }
+
+    if (
+      !window.confirm(
+        `Delete "${groupName}"? All its expenses and payments will be deleted. This cannot be undone.`
+      )
+    ) {
+      return;
+    }
+
+    const token = sessionStorage.getItem("token");
+    if (!token || !groupId) {
+      setGroupError("Please log in first.");
+      return;
+    }
+
+    try {
+      setDeletingGroup(true);
+      setGroupError("");
+
+      await deleteGroup(groupId, token); // DELETE /api/groups/:groupId
+
+      navigate("/groups", { replace: true }); // the group is gone, so leave this page
+    } catch (err) {
+      setGroupError(err instanceof Error ? err.message : "Failed to delete group.");
+      setDeletingGroup(false);
+    }
+  };
+
   // "Who owes whom" suggestions, calculated from the balances (no API call needed)
   const suggestions = suggestPayments(balances);
 
@@ -221,7 +312,50 @@ function GroupDetails() {
             {/* Header */}
             <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
               <div>
-                <h2 className="text-3xl font-bold text-gray-900">{groupName}</h2>
+                {isRenaming ? (
+                  /* Rename box (creator only) */
+                  <form onSubmit={handleRename} className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      aria-label="Group name"
+                      value={newName}
+                      onChange={(event) => setNewName(event.target.value)}
+                      maxLength={100}
+                      autoFocus
+                      className="rounded-lg border border-gray-300 px-3 py-2 text-xl font-bold text-gray-900"
+                    />
+                    <button
+                      type="submit"
+                      disabled={savingName}
+                      className="rounded-lg bg-purple-600 px-3 py-2 text-sm font-medium text-white hover:bg-purple-700 disabled:opacity-50"
+                    >
+                      {savingName ? "Saving..." : "Save"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsRenaming(false);
+                        setGroupError("");
+                      }}
+                      className="rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-200"
+                    >
+                      Cancel
+                    </button>
+                  </form>
+                ) : (
+                  <div className="flex items-center gap-3">
+                    <h2 className="text-3xl font-bold text-gray-900">{groupName}</h2>
+                    {isCreator && (
+                      <button
+                        type="button"
+                        onClick={startRenaming}
+                        className="text-sm font-medium text-purple-600 hover:underline"
+                      >
+                        ✏️ Rename
+                      </button>
+                    )}
+                  </div>
+                )}
                 <p className="mt-2 text-gray-600">
                   {balances.length} members · ${totalSpent.toFixed(2)} spent in total
                 </p>
@@ -256,8 +390,27 @@ function GroupDetails() {
                     {removingId === currentUserId ? "Leaving..." : "Leave Group"}
                   </button>
                 )}
+
+                {/* Only the creator can delete the whole group */}
+                {isCreator && (
+                  <button
+                    type="button"
+                    onClick={handleDeleteGroup}
+                    disabled={deletingGroup}
+                    className="rounded-lg border border-red-500 bg-white px-4 py-2 font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                  >
+                    {deletingGroup ? "Deleting..." : "Delete Group"}
+                  </button>
+                )}
               </div>
             </div>
+
+            {/* Rename / delete errors */}
+            {groupError && (
+              <p role="alert" className="mt-4 rounded-lg bg-red-100 p-3 text-sm text-red-700">
+                {groupError}
+              </p>
+            )}
 
             <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
               {/* Left column: balances + settle up */}
