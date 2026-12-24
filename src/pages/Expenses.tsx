@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 
 import Navbar from "../components/Navbar";
 import ExpenseCard from "../components/ExpenseCard";
-import { formatExpenseDate } from "../utils/expenseDisplay";
+import { CATEGORIES, formatExpenseDate } from "../utils/expenseDisplay";
 import { deleteExpense, fetchAllExpenses, type RecentExpense } from "../services/group.service";
 import { fetchCurrentUserId } from "../services/auth.service";
 
@@ -23,6 +23,7 @@ function Expenses() {
   // Search & filter
   const [search, setSearch] = useState("");          // text typed in the search box
   const [groupFilter, setGroupFilter] = useState(""); // "" = all groups
+  const [categoryFilter, setCategoryFilter] = useState(""); // "" = all categories
 
   // Load all my expenses when the page opens
   useEffect(() => {
@@ -101,6 +102,7 @@ function Expenses() {
 
   const filteredExpenses = expenses.filter((expense) => {
     const matchesGroup = !groupFilter || expense.group.id === groupFilter;
+    const matchesCategory = !categoryFilter || expense.category === categoryFilter;
 
     // Search in the description and the payer's name, ignoring upper/lower case
     const matchesSearch =
@@ -108,10 +110,10 @@ function Expenses() {
       expense.description.toLowerCase().includes(searchText) ||
       expense.paidBy.name.toLowerCase().includes(searchText);
 
-    return matchesGroup && matchesSearch;
+    return matchesGroup && matchesCategory && matchesSearch;
   });
 
-  const isFiltering = searchText !== "" || groupFilter !== "";
+  const isFiltering = searchText !== "" || groupFilter !== "" || categoryFilter !== "";
 
   // Total of the expenses shown, e.g. "212.00" + "50.00" -> 262
   const total = filteredExpenses.reduce((sum, expense) => sum + Number(expense.amount), 0);
@@ -171,12 +173,27 @@ function Expenses() {
             ))}
           </select>
 
+          <select
+            aria-label="Filter by category"
+            value={categoryFilter}
+            onChange={(event) => setCategoryFilter(event.target.value)}
+            className="rounded-lg border border-gray-300 bg-white px-3 py-2"
+          >
+            <option value="">All categories</option>
+            {CATEGORIES.map((category) => (
+              <option key={category.value} value={category.value}>
+                {category.icon} {category.label}
+              </option>
+            ))}
+          </select>
+
           {isFiltering && (
             <button
               type="button"
               onClick={() => {
                 setSearch("");
                 setGroupFilter("");
+                setCategoryFilter("");
               }}
               className="rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-200"
             >
