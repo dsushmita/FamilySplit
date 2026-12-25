@@ -42,6 +42,10 @@ function Navbar() {
                 Expenses
               </Link>
 
+              <Link to="/profile" className="font-medium text-gray-700 hover:text-purple-600">
+                Profile
+              </Link>
+
               <button
                 type="button"
                 onClick={handleLogout}

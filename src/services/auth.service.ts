@@ -76,3 +76,69 @@ export const fetchCurrentUserId = async (token: string): Promise<string> => {
 
   return data.userId;
 };
+
+// ---------- Profile page ----------
+
+export interface Profile {
+  id: string;
+  name: string;
+  email: string;
+  createdAt: string;
+}
+
+// Get my name, email and join date (GET /api/profile)
+export const fetchProfile = async (token: string): Promise<Profile> => {
+  const response = await apiFetch(`${API_BASE_URL}/profile`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to load profile");
+  }
+
+  return data.user;
+};
+
+// Change my name (PATCH /api/profile)
+export const updateProfileName = async (name: string, token: string): Promise<Profile> => {
+  const response = await apiFetch(`${API_BASE_URL}/profile`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ name }),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to update name");
+  }
+
+  return data.user;
+};
+
+// Change my password (PUT /api/profile/password)
+export const changePassword = async (
+  currentPassword: string,
+  newPassword: string,
+  token: string
+): Promise<void> => {
+  const response = await apiFetch(`${API_BASE_URL}/profile/password`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to change password");
+  }
+};

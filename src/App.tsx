@@ -12,6 +12,7 @@ import Groups from "./pages/Groups";
 import Expenses from "./pages/Expenses";
 import EditExpense from "./pages/EditExpense";
 import ProtectedRoute from "./components/ProtectedRoute";
+import Profile from "./pages/Profile";
 
 function App() {
   return (
@@ -31,6 +32,7 @@ function App() {
           <Route path="/expenses" element={<Expenses />} />
           <Route path="/expenses/create" element={<AddExpense />} />
           <Route path="/expenses/:expenseId/edit" element={<EditExpense />} />
+          <Route path="/profile" element={<Profile />} />
         </Route>
       </Routes>
     </BrowserRouter>
