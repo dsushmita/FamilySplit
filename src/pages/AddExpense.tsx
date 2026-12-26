@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import { CATEGORIES, todayDateText } from "../utils/expenseDisplay";
+import { centsToText, moneyPattern, splitByWeightsCents, textToCents } from "../utils/money";
 
 import {
   fetchGroups,
@@ -11,6 +12,20 @@ import {
   type Group,
   type GroupMember,
 } from "../services/group.service";
+
+// How the expense is shared:
+//   equal   -> backend splits it equally
+//   custom  -> exact $ amount per person
+//   percent -> % per person (must add up to 100%)
+//   shares  -> shares per person, e.g. 2 : 1 : 1
+type SplitMethod = "equal" | "custom" | "percent" | "shares";
+
+const SPLIT_METHODS: { value: SplitMethod; label: string }[] = [
+  { value: "equal", label: "Equally" },
+  { value: "custom", label: "Exact amounts" },
+  { value: "percent", label: "Percentages" },
+  { value: "shares", label: "Shares" },
+];
 
 function AddExpense() {
   const navigate = useNavigate();
@@ -27,10 +42,12 @@ function AddExpense() {
   const [date, setDate] = useState(todayDateText()); // "2026-12-20", today by default
   const [category, setCategory] = useState("other");
 
-  // Split method: "equal" (default) or "custom" (exact amount per person)
-  const [splitMethod, setSplitMethod] = useState<"equal" | "custom">("equal");
-  // Custom amounts typed for each person: { [userId]: "60.00" }
+  const [splitMethod, setSplitMethod] = useState<SplitMethod>("equal");
+  // What was typed for each person, one object per method: { [userId]: "60.00" }
+  // Kept separately, so switching method doesn't lose what you typed.
   const [customAmounts, setCustomAmounts] = useState<Record<string, string>>({});
+  const [percentInputs, setPercentInputs] = useState<Record<string, string>>({});
+  const [shareInputs, setShareInputs] = useState<Record<string, string>>({});
 
   // STEP 2: Group states
   const [groups, setGroups] = useState<Group[]>([]);
@@ -134,6 +151,8 @@ function AddExpense() {
     setGroupId(newGroupId);
     setPaidById("");
     setCustomAmounts({}); // new group = new people
+    setPercentInputs({});
+    setShareInputs({});
     setMembers([]);
     setMembersError("");
     setMembersLoading(Boolean(newGroupId));
@@ -177,37 +196,51 @@ function AddExpense() {
     a.user.id < b.user.id ? -1 : 1
   );
 
-  // ---- Custom split ----
-  // Same money check as the amount: digits with max 2 decimals
-  const moneyPattern = /^\d+(\.\d{1,2})?$/;
+  // ---- Custom / percentage / shares split ----
+  // The boxes for the chosen method, and the function that changes them
+  const inputs =
+    splitMethod === "percent" ? percentInputs : splitMethod === "shares" ? shareInputs : customAmounts;
+  const setInputs =
+    splitMethod === "percent" ? setPercentInputs : splitMethod === "shares" ? setShareInputs : setCustomAmounts;
 
-  // Convert one typed custom amount to cents. Empty box = 0 (not in the split).
-  const customCentsFor = (userId: string) => {
-    const value = (customAmounts[userId] ?? "").trim();
-    if (!value || !moneyPattern.test(value)) return 0;
-    return Math.round(Number(value) * 100);
-  };
+  // A number with max 2 decimals, times 100, as a whole number.
+  // Works for all three: "$60.50" -> 6050 cents, "33.5%" -> 3350, "2 shares" -> 200.
+  // Empty box = 0 (not in the split).
+  const inputValueFor = (userId: string) => textToCents(inputs[userId] ?? "");
 
-  // Any box with something that is not a valid amount, e.g. "abc" or "10.555"
-  const hasInvalidCustomAmount = members.some((member) => {
-    const value = (customAmounts[member.user.id] ?? "").trim();
+  // Any box with something that is not a valid number, e.g. "abc" or "10.555"
+  const hasInvalidInput = members.some((member) => {
+    const value = (inputs[member.user.id] ?? "").trim();
     return value !== "" && !moneyPattern.test(value);
   });
 
-  const customTotalCents = members.reduce(
-    (sum, member) => sum + customCentsFor(member.user.id),
-    0
+  // Sum of all boxes: cents (custom), hundredths of a % (percent), hundredths of a share (shares)
+  const inputTotal = members.reduce((sum, member) => sum + inputValueFor(member.user.id), 0);
+
+  // Custom: how much is still left to assign (negative = too much)
+  const remainingCents = totalCents - inputTotal;
+
+  // Percent: 10000 = 100.00%
+  const percentLeft = 10000 - inputTotal;
+
+  // Percentages / shares -> exact cents for each person
+  const weightedCents = new Map(
+    splitByWeightsCents(
+      totalCents,
+      members.map((member) => ({ userId: member.user.id, weight: inputValueFor(member.user.id) }))
+    ).map((part) => [part.userId, part.cents])
   );
 
-  // How much is still left to assign (negative = too much)
-  const remainingCents = totalCents - customTotalCents;
+  // How many cents this person pays, for the chosen method (not used for "equal")
+  const centsFor = (userId: string) =>
+    splitMethod === "custom" ? inputValueFor(userId) : weightedCents.get(userId) ?? 0;
 
   // Generate dynamic split preview
   const splits = sortedMembers.map((member, index) => {
     const shareCents =
-      splitMethod === "custom"
-        ? customCentsFor(member.user.id)
-        : baseShare + (index < remainder ? 1 : 0);
+      splitMethod === "equal"
+        ? baseShare + (index < remainder ? 1 : 0)
+        : centsFor(member.user.id);
 
     const isPayer = member.user.id === paidById;
 
@@ -260,35 +293,41 @@ function AddExpense() {
       return setError("Please choose a valid payer.");
     }
 
-    // Extra checks for a custom split
-    if (splitMethod === "custom") {
-      if (hasInvalidCustomAmount) {
-        return setError("Each custom amount must be a number with up to 2 decimals.");
+    // Extra checks for custom / percent / shares
+    if (splitMethod !== "equal") {
+      if (hasInvalidInput) {
+        return setError("Each box must be a number with up to 2 decimals.");
       }
 
-      if (customTotalCents === 0) {
-        return setError("Enter an amount for at least one person.");
+      if (inputTotal === 0) {
+        return setError("Fill in at least one person.");
       }
 
-      if (remainingCents !== 0) {
+      if (splitMethod === "custom" && remainingCents !== 0) {
         return setError(
           remainingCents > 0
-            ? `Still $${(remainingCents / 100).toFixed(2)} left to assign.`
-            : `You assigned $${(-remainingCents / 100).toFixed(2)} too much.`
+            ? `Still $${centsToText(remainingCents)} left to assign.`
+            : `You assigned $${centsToText(-remainingCents)} too much.`
         );
+      }
+
+      if (splitMethod === "percent" && percentLeft !== 0) {
+        return setError(`Percentages must add up to 100% (now ${centsToText(inputTotal)}%).`);
       }
     }
 
-    // Custom split -> send only the people with an amount above 0
+    // Not equal -> send the exact amount of everyone who pays something.
+    // Percentages and shares are already turned into exact cents here,
+    // so the backend just sees a normal custom split.
     const customSplits =
-      splitMethod === "custom"
-        ? members
-            .filter((member) => customCentsFor(member.user.id) > 0)
+      splitMethod === "equal"
+        ? undefined // backend splits it equally
+        : members
+            .filter((member) => centsFor(member.user.id) > 0)
             .map((member) => ({
               userId: member.user.id,
-              amount: (customCentsFor(member.user.id) / 100).toFixed(2), // e.g. "60.00"
-            }))
-        : undefined; // equal split -> backend splits it
+              amount: centsToText(centsFor(member.user.id)), // e.g. "60.00"
+            }));
 
     try {
       setSubmitting(true);
@@ -329,8 +368,8 @@ function AddExpense() {
         </h2>
 
         <p className="mt-2 text-gray-600">
-          Record a shared cost. Split it equally, or enter
-          an exact amount for each person.
+          Record a shared cost. Split it equally, by exact
+          amounts, by percentages or by shares.
         </p>
 
         <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-5">
@@ -526,27 +565,27 @@ function AddExpense() {
                 Split method
               </p>
 
-              {/* Equal / Custom switch */}
-              <div className="grid grid-cols-2 gap-2">
-                {(["equal", "custom"] as const).map((method) => (
+              {/* Method switch */}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {SPLIT_METHODS.map((method) => (
                   <button
-                    key={method}
+                    key={method.value}
                     type="button"
-                    onClick={() => setSplitMethod(method)}
-                    aria-pressed={splitMethod === method}
+                    onClick={() => setSplitMethod(method.value)}
+                    aria-pressed={splitMethod === method.value}
                     className={`rounded-lg border p-3 text-sm font-medium ${
-                      splitMethod === method
+                      splitMethod === method.value
                         ? "border-purple-600 bg-purple-50 text-purple-700"
                         : "border-gray-300 bg-white text-gray-600 hover:bg-gray-50"
                     }`}
                   >
-                    {method === "equal" ? "Split equally" : "Custom amounts"}
+                    {method.label}
                   </button>
                 ))}
               </div>
 
-              {/* Custom: one amount box per member */}
-              {splitMethod === "custom" && (
+              {/* Custom / percent / shares: one box per member */}
+              {splitMethod !== "equal" && (
                 <div className="mt-3 rounded-lg border border-gray-200 p-3">
                   {members.length === 0 ? (
                     <p className="text-sm text-gray-500">Select a group first.</p>
@@ -556,54 +595,95 @@ function AddExpense() {
                         {members.map((member) => (
                           <li key={member.user.id} className="flex items-center gap-3">
                             <label
-                              htmlFor={`custom-${member.user.id}`}
+                              htmlFor={`split-${member.user.id}`}
                               className="flex-1 text-sm text-gray-700"
                             >
                               {member.user.name}
                             </label>
 
-                            <div className="relative w-32">
-                              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">
-                                $
+                            {/* For % and shares, show the dollar amount it works out to */}
+                            {splitMethod !== "custom" && isValidAmount && (
+                              <span className="text-sm text-gray-400">
+                                ${centsToText(centsFor(member.user.id))}
                               </span>
+                            )}
+
+                            <div className="relative w-32">
+                              {splitMethod === "custom" && (
+                                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">
+                                  $
+                                </span>
+                              )}
                               <input
-                                id={`custom-${member.user.id}`}
+                                id={`split-${member.user.id}`}
                                 type="text"
                                 inputMode="decimal"
-                                placeholder="0.00"
-                                value={customAmounts[member.user.id] ?? ""}
+                                placeholder={splitMethod === "custom" ? "0.00" : "0"}
+                                value={inputs[member.user.id] ?? ""}
                                 onChange={(event) =>
                                   // Copy the old object and change only this person
-                                  setCustomAmounts((old) => ({
+                                  setInputs((old) => ({
                                     ...old,
                                     [member.user.id]: event.target.value,
                                   }))
                                 }
-                                className="w-full rounded-lg border border-gray-300 p-2 pl-7 text-right"
+                                className={`w-full rounded-lg border border-gray-300 p-2 text-right ${
+                                  splitMethod === "custom" ? "pl-7" : "pr-14"
+                                }`}
                               />
+                              {splitMethod !== "custom" && (
+                                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-gray-500">
+                                  {splitMethod === "percent" ? "%" : "shares"}
+                                </span>
+                              )}
                             </div>
                           </li>
                         ))}
                       </ul>
 
-                      {/* Live "remaining" counter */}
-                      <p
-                        className={`mt-3 text-right text-sm font-medium ${
-                          remainingCents === 0 && totalCents > 0
-                            ? "text-green-600"
-                            : "text-red-500"
-                        }`}
-                      >
-                        {!isValidAmount
-                          ? "Enter the total amount first."
-                          : remainingCents === 0
-                            ? "✓ Adds up to the total"
-                            : remainingCents > 0
-                              ? `Remaining: $${(remainingCents / 100).toFixed(2)}`
-                              : `Over by: $${(-remainingCents / 100).toFixed(2)}`}
-                      </p>
+                      {/* Live counter */}
+                      {splitMethod === "custom" && (
+                        <p
+                          className={`mt-3 text-right text-sm font-medium ${
+                            remainingCents === 0 && totalCents > 0 ? "text-green-600" : "text-red-500"
+                          }`}
+                        >
+                          {!isValidAmount
+                            ? "Enter the total amount first."
+                            : remainingCents === 0
+                              ? "✓ Adds up to the total"
+                              : remainingCents > 0
+                                ? `Remaining: $${centsToText(remainingCents)}`
+                                : `Over by: $${centsToText(-remainingCents)}`}
+                        </p>
+                      )}
+
+                      {splitMethod === "percent" && (
+                        <p
+                          className={`mt-3 text-right text-sm font-medium ${
+                            percentLeft === 0 ? "text-green-600" : "text-red-500"
+                          }`}
+                        >
+                          {percentLeft === 0
+                            ? "✓ Adds up to 100%"
+                            : percentLeft > 0
+                              ? `${centsToText(percentLeft)}% left`
+                              : `Over by ${centsToText(-percentLeft)}%`}
+                        </p>
+                      )}
+
+                      {splitMethod === "shares" && (
+                        <p className="mt-3 text-right text-sm font-medium text-gray-600">
+                          {inputTotal === 0
+                            ? "Give at least one person a share."
+                            : `${centsToText(inputTotal).replace(/\.00$/, "")} shares in total`}
+                        </p>
+                      )}
 
                       <p className="mt-1 text-xs text-gray-400">
+                        {splitMethod === "shares"
+                          ? "Example: 2 shares pays twice as much as 1 share. "
+                          : ""}
                         Leave a box empty if that person is not part of this expense.
                       </p>
                     </>
@@ -671,9 +751,15 @@ function AddExpense() {
             ) : (
               <>
                 <p className="mt-2 text-sm text-gray-500">
-                  {splitMethod === "custom"
-                    ? `$${numericAmount.toFixed(2)} split by custom amounts.`
-                    : `$${numericAmount.toFixed(2)} split equally between ${memberCount} members.`}
+                  {splitMethod === "equal"
+                    ? `$${numericAmount.toFixed(2)} split equally between ${memberCount} members.`
+                    : `$${numericAmount.toFixed(2)} split by ${
+                        splitMethod === "custom"
+                          ? "exact amounts"
+                          : splitMethod === "percent"
+                            ? "percentages"
+                            : "shares"
+                      }.`}
                 </p>
 
                 <p className="mt-1 text-sm text-gray-500">
